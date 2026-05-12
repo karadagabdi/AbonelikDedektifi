@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1A1D23">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Subscription Detector</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'lm-primary': '#17243d', 'lm-on-primary': '#ffffff',
+                        'lm-primary-container': '#d7e2ff', 'lm-on-primary-container': '#0d1b34',
+                        'lm-secondary': '#a6392f', 'lm-on-secondary': '#ffffff',
+                        'lm-secondary-container': '#ffdad5', 'lm-on-secondary-container': '#410001',
+                        'lm-surface': '#fbf8fb', 'lm-on-surface': '#1b1b1d',
+                        'lm-surface-variant': '#e4e2e4', 'lm-on-surface-variant': '#45474d',
+                        'lm-background': '#fbf8fb', 'lm-on-background': '#1b1b1d',
+                        'lm-outline': '#75777e', 'lm-outline-variant': '#c5c6ce',
+                        'lm-error': '#ba1a1a', 'lm-error-container': '#ffdad6',
+                        'lm-on-error': '#ffffff', 'lm-success': '#2e7d32',
+                        'lm-success-container': '#e8f5e9',
+
+                        'dm-primary': '#E8E6E1', 'dm-on-primary': '#1A1D23',
+                        'dm-primary-container': '#2d3a54', 'dm-on-primary-container': '#97a4c3',
+                        'dm-secondary': '#FF7B6C', 'dm-on-secondary': '#1A1D23',
+                        'dm-secondary-container': '#FF7B6C', 'dm-on-secondary-container': '#1A1D23',
+                        'dm-surface': '#1A1D23', 'dm-on-surface': '#E8E6E1',
+                        'dm-surface-variant': '#252830', 'dm-on-surface-variant': '#E8E6E1',
+                        'dm-background': '#1A1D23', 'dm-on-background': '#E8E6E1',
+                        'dm-outline': '#3a3f4b', 'dm-outline-variant': '#3a3f4b',
+                        'dm-error': '#ff5449', 'dm-error-container': '#93000a',
+                        'dm-on-error': '#ffffff', 'dm-success': '#4caf50',
+                        'dm-success-container': '#1b5e20',
+                    },
+                    fontFamily: { 'sans': ['Hanken Grotesk', 'system-ui', 'sans-serif'] },
+                    spacing: { 'base': '8px', 'element': '16px', 'section': '32px', 'container': '24px' },
+                    borderRadius: { 'card': '16px', 'button': '12px', 'chip': '9999px' },
+                    fontSize: {
+                        'display': ['32px', { lineHeight: '40px', letterSpacing: '-0.02em', fontWeight: '700' }],
+                        'headline': ['24px', { lineHeight: '32px', letterSpacing: '-0.01em', fontWeight: '600' }],
+                        'title': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+                        'body': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+                        'small': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+                        'label': ['12px', { lineHeight: '16px', letterSpacing: '0.05em', fontWeight: '600' }],
+                        'micro': ['10px', { lineHeight: '12px', fontWeight: '600' }],
+                    },
+                    boxShadow: {
+                        'card': '0 2px 8px rgba(0,0,0,0.04)',
+                        'card-dark': '0 2px 8px rgba(0,0,0,0.2)',
+                        'fab': '0 4px 12px rgba(0,0,0,0.15)',
+                        'nav': '0 -2px 8px rgba(0,0,0,0.04)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+        body { font-family: 'Hanken Grotesk', system-ui, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; overscroll-behavior-y: none; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; font-size: 24px; line-height: 1; }
+        .material-symbols-filled { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        ::-webkit-scrollbar { width: 0; height: 0; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes scaleIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        .animate-slide-in { animation: slideInRight 0.3s ease-out forwards; }
+        .animate-scale-in { animation: scaleIn 0.2s ease-out forwards; }
+        .animate-pulse-slow { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+        .animate-spin { animation: spin 1s linear infinite; }
+
+        .stagger-children > * { opacity: 0; animation: fadeIn 0.3s ease-out forwards; }
+        .stagger-children > *:nth-child(1) { animation-delay: 0.05s; }
+        .stagger-children > *:nth-child(2) { animation-delay: 0.1s; }
+        .stagger-children > *:nth-child(3) { animation-delay: 0.15s; }
+        .stagger-children > *:nth-child(4) { animation-delay: 0.2s; }
+        .stagger-children > *:nth-child(5) { animation-delay: 0.25s; }
+        .stagger-children > *:nth-child(6) { animation-delay: 0.3s; }
+
+        .touch-feedback { transition: transform 0.15s ease, opacity 0.15s ease; }
+        .touch-feedback:active { transform: scale(0.96); opacity: 0.8; }
+
+        .swipe-card { position: relative; overflow: hidden; }
+        .swipe-card .swipe-bg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 24px; z-index: 0; }
+        .swipe-card .swipe-content { position: relative; z-index: 1; transition: transform 0.2s ease; background: inherit; }
+
+        .bezier-graph { clip-path: polygon(0% 80%, 10% 75%, 20% 78%, 30% 60%, 40% 62%, 50% 45%, 60% 48%, 70% 30%, 80% 32%, 90% 10%, 100% 12%, 100% 100%, 0% 100%); }
+
+        .toggle-switch { appearance: none; width: 48px; height: 28px; background: var(--outline); border-radius: 14px; position: relative; cursor: pointer; transition: background 0.2s; }
+        .toggle-switch::after { content: ''; position: absolute; width: 24px; height: 24px; background: white; border-radius: 50%; top: 2px; left: 2px; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+        .toggle-switch:checked { background: var(--secondary); }
+        .toggle-switch:checked::after { transform: translateX(20px); }
+
+        .progress-ring circle { transition: stroke-dashoffset 0.35s; transform: rotate(-90deg); transform-origin: 50% 50%; }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom, 16px); }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+
+        .skeleton { background: linear-gradient(90deg, var(--surface-variant) 25%, var(--surface) 50%, var(--surface-variant) 75%); background-size: 200% 100%; animation: skeleton 1.5s infinite; border-radius: 8px; }
+        @keyframes skeleton { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+        .toast-container { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 100; pointer-events: none; }
+        .toast { background: var(--inverse-surface); color: var(--inverse-on-surface); padding: 12px 24px; border-radius: 12px; font-size: 14px; font-weight: 500; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: fadeIn 0.3s ease-out; pointer-events: auto; max-width: 90vw; text-align: center; }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); z-index: 90; opacity: 0; transition: opacity 0.2s; display: none; }
+        .modal-overlay.active { opacity: 1; display: flex; align-items: flex-end; justify-content: center; }
+        .modal-sheet { background: var(--surface); border-radius: 24px 24px 0 0; z-index: 95; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); max-height: 90vh; overflow-y: auto; width: 100%; max-width: 500px; }
+        .modal-overlay.active .modal-sheet { transform: translateY(0); }
+
+        :root {
+            --primary: #17243d; --on-primary: #ffffff; --primary-container: #d7e2ff; --on-primary-container: #0d1b34;
+            --secondary: #a6392f; --on-secondary: #ffffff; --secondary-container: #ffdad5; --on-secondary-container: #410001;
+            --surface: #fbf8fb; --on-surface: #1b1b1d; --surface-variant: #e4e2e4; --on-surface-variant: #45474d;
+            --background: #fbf8fb; --on-background: #1b1b1d; --outline: #75777e; --outline-variant: #c5c6ce;
+            --error: #ba1a1a; --error-container: #ffdad6; --on-error: #ffffff; --success: #2e7d32;
+            --inverse-surface: #303032; --inverse-on-surface: #f2f0f2;
+        }
+        .dark {
+            --primary: #E8E6E1; --on-primary: #1A1D23; --primary-container: #2d3a54; --on-primary-container: #97a4c3;
+            --secondary: #FF7B6C; --on-secondary: #1A1D23; --secondary-container: #FF7B6C; --on-secondary-container: #1A1D23;
+            --surface: #1A1D23; --on-surface: #E8E6E1; --surface-variant: #252830; --on-surface-variant: #E8E6E1;
+            --background: #1A1D23; --on-background: #E8E6E1; --outline: #3a3f4b; --outline-variant: #3a3f4b;
+            --error: #ff5449; --error-container: #93000a; --on-error: #ffffff; --success: #4caf50;
+            --inverse-surface: #e4e2e4; --inverse-on-surface: #1b1b1d;
+        }
+
+        .bg-surface { background-color: var(--surface); }
+        .bg-surface-variant { background-color: var(--surface-variant); }
+        .bg-primary { background-color: var(--primary); }
+        .bg-secondary { background-color: var(--secondary); }
+        .bg-error { background-color: var(--error); }
+        .bg-error-container { background-color: var(--error-container); }
+        .bg-success { background-color: var(--success); }
+        .bg-inverse { background-color: var(--inverse-surface); }
+
+        .text-primary { color: var(--primary); }
+        .text-on-primary { color: var(--on-primary); }
+        .text-secondary { color: var(--secondary); }
+        .text-on-secondary { color: var(--on-secondary); }
+        .text-on-surface { color: var(--on-surface); }
+        .text-on-surface-variant { color: var(--on-surface-variant); }
+        .text-error { color: var(--error); }
+        .text-on-error { color: var(--on-error); }
+        .text-success { color: var(--success); }
+        .text-inverse { color: var(--inverse-on-surface); }
+
+        .border-outline { border-color: var(--outline); }
+        .border-outline-variant { border-color: var(--outline-variant); }
+
+        .page { display: none; min-height: 100vh; padding-bottom: 100px; }
+        .page.active { display: block; animation: fadeIn 0.2s ease-out; }
+        .chart-bar { transition: height 0.5s ease-out; }
+    </style>
+</head>
+<body class="bg-background text-on-surface min-h-screen">
+
+    <!-- ==================== LOGIN PAGE ==================== -->
+    <div id="page-login" class="page">
+        <main class="min-h-screen flex flex-col items-center justify-center px-6 py-8">
+            <div class="w-full max-w-sm space-y-8">
+                <div class="text-center">
+                    <div class="w-16 h-16 rounded-2xl bg-primary-container flex items-center justify-center mx-auto mb-4">
+                        <span class="material-symbols-outlined text-on-primary-container text-3xl">wallet</span>
+                    </div>
+                    <h1 class="text-display font-bold text-primary" data-i18n="app_name">Subscription Detector</h1>
+                    <p class="text-body text-on-surface-variant mt-2">Track your subscriptions</p>
+                </div>
+
+                <form id="login-form" class="space-y-5" onsubmit="app.login(event)">
+                    <div class="space-y-2">
+                        <label class="text-label text-on-surface-variant uppercase">Email</label>
+                        <input type="email" id="login-email" required
+                               class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors"
+                               placeholder="your@email.com">
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-label text-on-surface-variant uppercase">Password</label>
+                        <input type="password" id="login-password" required minlength="6"
+                               class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors"
+                               placeholder="••••••">
+                    </div>
+                    <button type="submit" 
+                            class="w-full py-4 bg-secondary text-on-secondary rounded-button font-title text-center touch-feedback shadow-lg">
+                        <span id="login-btn-text">Login</span>
+                    </button>
+                </form>
+
+                <div class="text-center">
+                    <p class="text-small text-on-surface-variant">
+                        Don't have an account? 
+                        <span class="text-secondary cursor-pointer font-semibold" onclick="app.goToPage('register')">Register</span>
+                    </p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== REGISTER PAGE ==================== -->
+    <div id="page-register" class="page">
+        <main class="min-h-screen flex flex-col items-center justify-center px-6 py-8">
+            <div class="w-full max-w-sm space-y-8">
+                <div class="text-center">
+                    <div class="w-16 h-16 rounded-2xl bg-primary-container flex items-center justify-center mx-auto mb-4">
+                        <span class="material-symbols-outlined text-on-primary-container text-3xl">person_add</span>
+                    </div>
+                    <h1 class="text-display font-bold text-primary">Create Account</h1>
+                </div>
+
+                <form id="register-form" class="space-y-5" onsubmit="app.register(event)">
+                    <div class="space-y-2">
+                        <label class="text-label text-on-surface-variant uppercase">Name</label>
+                        <input type="text" id="reg-name" required
+                               class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-label text-on-surface-variant uppercase">Email</label>
+                        <input type="email" id="reg-email" required
+                               class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-label text-on-surface-variant uppercase">Password</label>
+                        <input type="password" id="reg-password" required minlength="6"
+                               class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <select id="reg-language" class="px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant">
+                            <option value="tr">Turkish</option>
+                            <option value="en">English</option>
+                        </select>
+                        <select id="reg-theme" class="px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant">
+                            <option value="dark">Dark</option>
+                            <option value="light">Light</option>
+                        </select>
+                    </div>
+                    <button type="submit" 
+                            class="w-full py-4 bg-secondary text-on-secondary rounded-button font-title text-center touch-feedback shadow-lg">
+                        <span id="reg-btn-text">Register</span>
+                    </button>
+                </form>
+
+                <div class="text-center">
+                    <p class="text-small text-on-surface-variant">
+                        Already have an account? 
+                        <span class="text-secondary cursor-pointer font-semibold" onclick="app.goToPage('login')">Login</span>
+                    </p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== ONBOARDING PAGE ==================== -->
+    <div id="page-onboarding" class="page active">
+        <main class="min-h-screen flex flex-col items-center justify-center px-6 py-8 relative overflow-hidden">
+            <div class="absolute inset-0 pointer-events-none opacity-30">
+                <div class="absolute top-1/4 left-1/4 w-64 h-64 rounded-full bg-secondary/10 blur-3xl"></div>
+                <div class="absolute bottom-1/4 right-1/4 w-48 h-48 rounded-full bg-primary/5 blur-3xl"></div>
+            </div>
+
+            <header class="flex items-center gap-3 mb-8 z-10">
+                <div class="w-12 h-12 rounded-xl bg-primary-container flex items-center justify-center">
+                    <span class="material-symbols-outlined text-on-primary-container text-2xl">wallet</span>
+                </div>
+                <h1 class="text-display font-bold text-primary" data-i18n="app_name">Subscription Detector</h1>
+            </header>
+
+            <section class="flex-grow flex flex-col items-center justify-center relative z-10 max-w-xs">
+                <div class="w-64 h-64 mb-8 relative">
+                    <svg viewBox="0 0 200 200" class="w-full h-full drop-shadow-2xl">
+                        <rect x="60" y="20" width="80" height="140" rx="12" fill="var(--surface)" stroke="var(--outline)" stroke-width="2"/>
+                        <rect x="65" y="30" width="70" height="120" rx="8" fill="var(--background)"/>
+                        <rect x="72" y="40" width="56" height="8" rx="4" fill="var(--primary-container)"/>
+                        <rect x="72" y="52" width="40" height="6" rx="3" fill="var(--surface-variant)"/>
+                        <circle cx="88" cy="80" r="12" fill="#e50914"/>
+                        <path d="M82 80 L88 74 L88 86 Z" fill="white"/>
+                        <circle cx="115" cy="80" r="12" fill="#1db954"/>
+                        <path d="M110 80 L115 75 L115 85 Z" fill="white"/>
+                        <circle cx="88" cy="110" r="12" fill="#ff0000"/>
+                        <path d="M84 106 L92 110 L84 114 Z" fill="white"/>
+                        <circle cx="40" cy="100" r="10" fill="#ffd700" opacity="0.8"/>
+                        <text x="40" y="104" text-anchor="middle" font-size="10" fill="#b8860b">$</text>
+                        <circle cx="155" cy="70" r="8" fill="#ffd700" opacity="0.6"/>
+                        <text x="155" y="73" text-anchor="middle" font-size="8" fill="#b8860b">$</text>
+                        <circle cx="50" cy="50" r="6" fill="var(--secondary)" opacity="0.3"/>
+                        <circle cx="150" cy="130" r="8" fill="var(--primary)" opacity="0.2"/>
+                        <rect x="145" y="45" width="12" height="12" rx="2" fill="var(--secondary)" opacity="0.2" transform="rotate(15 151 51)"/>
+                    </svg>
+                </div>
+
+                <div class="text-center space-y-4">
+                    <h2 class="text-headline text-primary-container font-semibold" data-i18n="onboarding_title">Track Every Subscription</h2>
+                    <p class="text-body text-on-surface-variant" data-i18n="onboarding_desc">Never miss a payment or overpay again.</p>
+                </div>
+            </section>
+
+            <footer class="w-full max-w-sm mt-auto pt-8 z-10 space-y-6">
+                <div class="flex justify-center items-center gap-2">
+                    <div class="w-2 h-2 rounded-full bg-outline-variant"></div>
+                    <div class="w-2 h-2 rounded-full bg-outline-variant"></div>
+                    <div class="w-6 h-2 rounded-full bg-secondary"></div>
+                </div>
+                <button onclick="app.completeOnboarding()" class="w-full py-4 bg-secondary text-on-secondary rounded-button font-title text-center touch-feedback shadow-lg">
+                    <span data-i18n="get_started">Get Started</span>
+                </button>
+                <div class="text-center">
+                    <span class="text-label text-outline uppercase cursor-pointer hover:text-primary transition-colors" onclick="app.skipOnboarding()" data-i18n="skip">Skip</span>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <!-- ==================== DASHBOARD PAGE ==================== -->
+    <div id="page-dashboard" class="page">
+        <header class="fixed top-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-md border-b border-outline-variant">
+            <div class="max-w-md mx-auto flex justify-between items-center px-6 py-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-surface-variant overflow-hidden">
+                        <img id="user-avatar" src="https://ui-avatars.com/api/?name=User&background=515e7a&color=fff" alt="Profile" class="w-full h-full object-cover">
+                    </div>
+                    <h1 class="text-title font-bold text-primary" data-i18n="app_name">Subscription Detector</h1>
+                </div>
+                <button onclick="app.goToPage('settings')" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-variant transition-colors touch-feedback">
+                    <span class="material-symbols-outlined text-primary">settings</span>
+                </button>
+            </div>
+        </header>
+
+        <main class="pt-20 px-6 max-w-md mx-auto space-y-6">
+            <section class="bg-surface-variant p-6 rounded-card relative overflow-hidden">
+                <div class="relative z-10">
+                    <p class="text-label text-on-surface-variant/70 uppercase tracking-wider" data-i18n="monthly_spending">Monthly Spending</p>
+                    <h2 class="text-[42px] leading-tight font-extrabold text-primary mt-2" id="dashboard-total">$0.00</h2>
+                    <div class="flex items-center gap-2 mt-2">
+                        <span class="material-symbols-outlined text-secondary" style="font-variation-settings: 'FILL' 1;">trending_up</span>
+                        <span class="text-title text-secondary" id="dashboard-trend">0% vs last month</span>
+                    </div>
+                </div>
+                <div class="absolute -right-8 -bottom-8 w-40 h-40 bg-secondary/10 rounded-full blur-3xl"></div>
+            </section>
+
+            <section class="grid grid-cols-2 gap-4">
+                <div class="bg-surface-variant p-5 rounded-card flex flex-col justify-between aspect-square">
+                    <div class="w-10 h-10 rounded-lg bg-secondary/20 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-secondary">analytics</span>
+                    </div>
+                    <div>
+                        <p class="text-display" id="dashboard-active-count">0</p>
+                        <p class="text-label text-on-surface-variant/70 uppercase" data-i18n="active_subs">Active Subs</p>
+                    </div>
+                </div>
+                <div class="bg-surface-variant p-5 rounded-card flex flex-col justify-between aspect-square">
+                    <div class="w-10 h-10 rounded-lg bg-secondary/20 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-secondary">history</span>
+                    </div>
+                    <div>
+                        <p class="text-display" id="dashboard-upcoming-count">0</p>
+                        <p class="text-label text-on-surface-variant/70 uppercase" data-i18n="upcoming">Upcoming</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="space-y-4">
+                <div class="flex justify-between items-end">
+                    <h3 class="text-headline text-primary" data-i18n="recent_subs">Recent Subscriptions</h3>
+                    <button onclick="app.goToPage('subscriptions')" class="text-label text-secondary uppercase" data-i18n="view_all">View All</button>
+                </div>
+                <div class="space-y-3" id="dashboard-recent-list"></div>
+            </section>
+
+            <section class="bg-secondary/10 p-6 rounded-card border border-secondary/20">
+                <div class="flex items-start gap-4">
+                    <div class="mt-1">
+                        <span class="material-symbols-outlined text-secondary text-3xl">lightbulb</span>
+                    </div>
+                    <div>
+                        <h4 class="text-title text-primary" data-i18n="potential_savings">Potential Savings Found</h4>
+                        <p class="text-small text-on-surface-variant/80 mt-1" data-i18n="savings_desc">We noticed subscriptions you haven't used.</p>
+                        <button onclick="app.goToPage('subscriptions')" class="mt-4 bg-secondary text-on-secondary px-6 py-2.5 rounded-button font-title hover:opacity-90 transition-opacity touch-feedback">
+                            <span data-i18n="review_now">Review Now</span>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ==================== SUBSCRIPTIONS LIST PAGE ==================== -->
+    <div id="page-subscriptions" class="page">
+        <header class="fixed top-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-md border-b border-outline-variant">
+            <div class="max-w-md mx-auto flex items-center gap-4 px-6 py-3">
+                <button onclick="app.goBack()" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-variant transition-colors touch-feedback">
+                    <span class="material-symbols-outlined text-primary">arrow_back</span>
+                </button>
+                <h1 class="text-title font-bold text-primary" data-i18n="subs">Subscriptions</h1>
+            </div>
+        </header>
+
+        <main class="pt-20 px-6 max-w-md mx-auto space-y-4">
+            <div class="flex gap-3">
+                <div class="flex-1 relative">
+                    <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+                    <input type="text" id="sub-search" class="w-full pl-10 pr-4 py-3 bg-surface-variant rounded-button text-body text-primary placeholder:text-on-surface-variant/50 border border-outline-variant focus:border-secondary focus:outline-none transition-colors" placeholder="Search subscriptions...">
+                </div>
+                <button onclick="app.toggleFilterSheet()" class="w-12 h-12 bg-surface-variant rounded-button flex items-center justify-center border border-outline-variant touch-feedback">
+                    <span class="material-symbols-outlined text-primary">filter_list</span>
+                </button>
+            </div>
+
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2" id="category-filters">
+                <button class="px-4 py-2 rounded-chip bg-secondary text-on-secondary text-label whitespace-nowrap touch-feedback active" data-category="all">All</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="entertainment">Entertainment</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="software">Software</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="music">Music</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="cloud">Cloud</button>
+            </div>
+
+            <div class="space-y-3" id="subscriptions-list"></div>
+        </main>
+    </div>
+
+    <!-- ==================== SUBSCRIPTION DETAILS PAGE ==================== -->
+    <div id="page-details" class="page">
+        <header class="fixed top-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-md border-b border-outline-variant">
+            <div class="max-w-md mx-auto flex items-center gap-4 px-6 py-3">
+                <button onclick="app.goBack()" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-variant transition-colors touch-feedback">
+                    <span class="material-symbols-outlined text-primary">arrow_back</span>
+                </button>
+                <h1 class="text-title font-bold text-primary" data-i18n="details">Details</h1>
+                <button onclick="app.editCurrentSubscription()" class="ml-auto w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-variant transition-colors touch-feedback">
+                    <span class="material-symbols-outlined text-primary">edit</span>
+                </button>
+            </div>
+        </header>
+
+        <main class="pt-20 px-6 max-w-md mx-auto space-y-6" id="details-content"></main>
+    </div>
+
+    <!-- ==================== ADD/EDIT SUBSCRIPTION PAGE ==================== -->
+    <div id="page-add" class="page">
+        <header class="fixed top-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-md border-b border-outline-variant">
+            <div class="max-w-md mx-auto flex items-center gap-4 px-6 py-3">
+                <button onclick="app.goBack()" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-variant transition-colors touch-feedback">
+                    <span class="material-symbols-outlined text-primary">arrow_back</span>
+                </button>
+                <h1 class="text-title font-bold text-primary" id="add-page-title" data-i18n="add_sub">Add Subscription</h1>
+            </div>
+        </header>
+
+        <main class="pt-20 px-6 max-w-md mx-auto space-y-6 pb-32">
+            <form id="subscription-form" class="space-y-5" onsubmit="app.saveSubscription(event)">
+                <input type="hidden" id="sub-id">
+
+                <div class="space-y-2">
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="name">Name</label>
+                    <input type="text" id="sub-name" required class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary placeholder:text-on-surface-variant/50 border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-2">
+                        <label class="text-label text-on-surface-variant uppercase" data-i18n="amount">Amount</label>
+                        <input type="number" id="sub-amount" step="0.01" required class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary placeholder:text-on-surface-variant/50 border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-label text-on-surface-variant uppercase" data-i18n="currency">Currency</label>
+                        <select id="sub-currency" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors appearance-none">
+                            <option value="TRY">TRY</option>
+                            <option value="USD">USD</option>
+                            <option value="EUR">EUR</option>
+                            <option value="GBP">GBP</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="category">Category</label>
+                    <select id="sub-category" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors appearance-none">
+                        <option value="entertainment">Entertainment</option>
+                        <option value="software">Software</option>
+                        <option value="music">Music</option>
+                        <option value="cloud">Cloud</option>
+                        <option value="fitness">Fitness</option>
+                        <option value="news">News</option>
+                        <option value="gaming">Gaming</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="frequency">Frequency</label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback active bg-secondary text-on-secondary border-secondary" data-freq="monthly" onclick="app.selectFrequency(this)">Monthly</button>
+                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback" data-freq="annual" onclick="app.selectFrequency(this)">Annual</button>
+                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback" data-freq="weekly" onclick="app.selectFrequency(this)">Weekly</button>
+                    </div>
+                    <input type="hidden" id="sub-frequency" value="monthly">
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="renewal_date">Renewal Date</label>
+                    <input type="date" id="sub-renewal-date" required class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="payment_method">Payment Method</label>
+                    <select id="sub-payment" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors appearance-none">
+                        <option value="card">Credit Card</option>
+                        <option value="bank">Bank Account</option>
+                        <option value="paypal">PayPal</option>
+                        <option value="apple">Apple Pay</option>
+                        <option value="google">Google Pay</option>
+                        <option value="crypto">Crypto</option>
+                    </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="notes">Notes</label>
+                    <textarea id="sub-notes" rows="3" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary placeholder:text-on-surface-variant/50 border border-outline-variant focus:border-secondary focus:outline-none transition-colors resize-none"></textarea>
+                </div>
+
+                <button type="submit" class="w-full py-4 bg-secondary text-on-secondary rounded-button font-title text-center touch-feedback shadow-lg mt-8">
+                    <span data-i18n="save">Save</span>
+                </button>
+            </form>
+        </main>
+    </div>
+
+    <!-- ==================== SCAN PAGE ==================== -->
+    <div id="page-scan" class="page">
+        <header class="fixed top-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-md border-b border-outline-variant">
+            <div class="max-w-md mx-auto flex items-center gap-4 px-6 py-3">
+                <button onclick="app.goBack()" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-variant transition-colors touch-feedback">
+                    <span class="material-symbols-outlined text-primary">arrow_back</span>
+                </button>
+                <h1 class="text-title font-bold text-primary" data-i18n="scan_email">Scan Email</h1>
+            </div>
+        </header>
+
+        <main class="pt-20 px-6 max-w-md mx-auto space-y-6">
+            <div class="bg-surface-variant rounded-card p-6 border border-outline-variant">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="w-12 h-12 rounded-lg bg-primary-container/20 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-primary text-3xl">description</span>
+                    </div>
+                    <span class="text-label bg-secondary-container/20 text-on-secondary-container px-3 py-1 rounded-chip">SECURE</span>
+                </div>
+                <h3 class="text-title text-on-surface mb-1" data-i18n="upload_statement">Upload Bank Statement</h3>
+                <p class="text-small text-on-surface-variant mb-4" data-i18n="upload_desc">Upload your bank statement in PDF format for analysis.</p>
+                <div id="drop-zone" class="border-2 border-dashed border-outline-variant rounded-button py-10 flex flex-col items-center justify-center gap-3 bg-surface hover:bg-surface-variant transition-colors cursor-pointer"
+                     onclick="document.getElementById('file-input').click()" ondrop="app.handleDrop(event)" ondragover="app.handleDragOver(event)" ondragleave="app.handleDragLeave(event)">
+                    <span class="material-symbols-outlined text-outline text-4xl">cloud_upload</span>
+                    <span class="text-label text-on-surface-variant uppercase" data-i18n="drop_file">Drop file here</span>
+                    <span class="text-micro text-on-surface-variant/60">Supported: PDF, CSV</span>
+                    <input type="file" id="file-input" class="hidden" accept=".pdf,.csv" onchange="app.handleFileSelect(event)">
+                </div>
+            </div>
+
+            <div class="bg-surface-variant rounded-card p-6 border border-outline-variant">
+                <div class="flex justify-between items-start mb-4">
+                    <div class="w-12 h-12 rounded-lg bg-secondary-container/20 flex items-center justify-center">
+                        <span class="material-symbols-outlined text-secondary text-3xl">mail</span>
+                    </div>
+                    <span class="text-label bg-surface-variant text-on-surface-variant px-3 py-1 rounded-chip">QUICK SCAN</span>
+                </div>
+                <h3 class="text-title text-on-surface mb-1" data-i18n="scan_email">Scan Emails</h3>
+                <p class="text-small text-on-surface-variant mb-4" data-i18n="email_desc">Automatically scan your inbox for subscription emails.</p>
+                <button onclick="app.connectEmail()" class="w-full bg-secondary text-on-secondary py-3 rounded-button font-title flex items-center justify-center gap-3 touch-feedback">
+                    <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">link</span>
+                    <span data-i18n="connect_gmail">Connect Gmail</span>
+                </button>
+            </div>
+
+            <div id="scan-progress" class="hidden bg-primary-container rounded-card p-6 text-on-primary-container">
+                <div class="flex items-center gap-4">
+                    <div class="relative w-16 h-16">
+                        <svg class="w-full h-full progress-ring">
+                            <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="4" opacity="0.2"/>
+                            <circle cx="32" cy="32" r="28" fill="none" stroke="#ff7b6c" stroke-width="4" stroke-dasharray="175" stroke-dashoffset="44" stroke-linecap="round"/>
+                        </svg>
+                        <span class="absolute inset-0 flex items-center justify-center text-micro font-bold">75%</span>
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-title leading-tight" data-i18n="scanning">Scanning...</p>
+                        <p class="text-small opacity-80">Analyzing last 12 months</p>
+                    </div>
+                    <span class="material-symbols-outlined animate-pulse-slow">search</span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== ALERTS PAGE ==================== -->
+    <div id="page-alerts" class="page">
+        <header class="fixed top-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-md border-b border-outline-variant">
+            <div class="max-w-md mx-auto flex justify-between items-center px-6 py-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-surface-variant overflow-hidden">
+                        <img src="https://ui-avatars.com/api/?name=User&background=515e7a&color=fff" alt="Profile" class="w-full h-full object-cover">
+                    </div>
+                    <h1 class="text-title font-bold text-primary" data-i18n="notifications">Notifications</h1>
+                </div>
+                <button onclick="app.markAllRead()" class="text-label text-secondary uppercase touch-feedback" data-i18n="mark_read">Mark Read</button>
+            </div>
+        </header>
+
+        <main class="pt-20 px-6 max-w-md mx-auto space-y-6">
+            <section class="grid grid-cols-2 gap-4">
+                <div class="bg-surface-variant rounded-card p-4 border border-outline-variant/30">
+                    <p class="text-label text-on-surface-variant mb-2" data-i18n="pending">Pending</p>
+                    <p class="text-headline text-primary" id="alerts-pending">0</p>
+                </div>
+                <div class="bg-surface-variant rounded-card p-4 border border-outline-variant/30">
+                    <p class="text-label text-on-surface-variant mb-2" data-i18n="this_month">This Month</p>
+                    <p class="text-headline text-secondary" id="alerts-month-total">$0</p>
+                </div>
+            </section>
+
+            <div class="space-y-3" id="notifications-list"></div>
+
+            <section>
+                <h2 class="text-headline text-primary mb-4" data-i18n="history">History</h2>
+                <div class="space-y-3 opacity-60" id="notifications-history"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ==================== SETTINGS PAGE ==================== -->
+    <div id="page-settings" class="page">
+        <header class="fixed top-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-md border-b border-outline-variant">
+            <div class="max-w-md mx-auto flex items-center gap-4 px-6 py-3">
+                <button onclick="app.goBack()" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-variant transition-colors touch-feedback">
+                    <span class="material-symbols-outlined text-primary">arrow_back</span>
+                </button>
+                <h1 class="text-title font-bold text-primary" data-i18n="settings">Settings</h1>
+            </div>
+        </header>
+
+        <main class="pt-20 px-6 max-w-md mx-auto space-y-6 pb-32">
+            <section class="bg-surface-variant rounded-card p-6 flex items-center gap-4">
+                <div class="w-16 h-16 rounded-full bg-primary-container overflow-hidden">
+                    <img id="settings-avatar" src="https://ui-avatars.com/api/?name=User&background=515e7a&color=fff&size=128" alt="Profile" class="w-full h-full object-cover">
+                </div>
+                <div class="flex-1">
+                    <h3 class="text-title text-primary" id="settings-name">User</h3>
+                    <p class="text-small text-on-surface-variant" id="settings-email">user@example.com</p>
+                </div>
+                <button class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface transition-colors touch-feedback">
+                    <span class="material-symbols-outlined text-primary">edit</span>
+                </button>
+            </section>
+
+            <section class="bg-surface-variant rounded-card overflow-hidden">
+                <div class="p-4 border-b border-outline-variant/30">
+                    <h3 class="text-label text-on-surface-variant uppercase" data-i18n="appearance">Appearance</h3>
+                </div>
+                <div class="p-4 flex items-center justify-between border-b border-outline-variant/30">
+                    <div class="flex items-center gap-3">
+                        <span class="material-symbols-outlined text-primary">language</span>
+                        <span class="text-body text-primary" data-i18n="language">Language</span>
+                    </div>
+                    <select id="settings-language" onchange="app.changeLanguage(this.value)" class="bg-transparent text-small text-secondary text-right appearance-none pr-8 relative cursor-pointer">
+                        <option value="tr">Turkish</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
+                <div class="p-4 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <span class="material-symbols-outlined text-primary">dark_mode</span>
+                        <span class="text-body text-primary" data-i18n="theme">Theme</span>
+                    </div>
+                    <select id="settings-theme" onchange="app.changeTheme(this.value)" class="bg-transparent text-small text-secondary text-right appearance-none pr-8 relative cursor-pointer">
+                        <option value="dark">Dark</option>
+                        <option value="light">Light</option>
+                    </select>
+                </div>
+            </section>
+
+            <section class="bg-surface-variant rounded-card overflow-hidden">
+                <div class="p-4 border-b border-outline-variant/30">
+                    <h3 class="text-label text-on-surface-variant uppercase" data-i18n="notifications_settings">Notifications</h3>
+                </div>
+                <div class="p-4 flex items-center justify-between border-b border-outline-variant/30">
+                    <span class="text-body text-primary" data-i18n="renewal_reminders">Renewal Reminders</span>
+                    <input type="checkbox" class="toggle-switch" checked onchange="app.toggleSetting('renewal_reminders', this.checked)">
+                </div>
+                <div class="p-4 flex items-center justify-between border-b border-outline-variant/30">
+                    <span class="text-body text-primary" data-i18n="price_alerts">Price Alerts</span>
+                    <input type="checkbox" class="toggle-switch" checked onchange="app.toggleSetting('price_alerts', this.checked)">
+                </div>
+                <div class="p-4 flex items-center justify-between">
+                    <span class="text-body text-primary" data-i18n="budget_alerts">Budget Alerts</span>
+                    <input type="checkbox" class="toggle-switch" checked onchange="app.toggleSetting('budget_alerts', this.checked)">
+                </div>
+            </section>
+
+            <section class="bg-surface-variant rounded-card overflow-hidden">
+                <div class="p-4 border-b border-outline-variant/30">
+                    <h3 class="text-label text-on-surface-variant uppercase" data-i18n="data">Data</h3>
+                </div>
+                <button onclick="app.exportData()" class="w-full p-4 flex items-center justify-between border-b border-outline-variant/30 touch-feedback">
+                    <div class="flex items-center gap-3">
+                        <span class="material-symbols-outlined text-primary">download</span>
+                        <span class="text-body text-primary" data-i18n="data_export">Export Data</span>
+                    </div>
+                    <span class="material-symbols-outlined text-on-surface-variant">arrow_forward_ios</span>
+                </button>
+                <button onclick="app.importData()" class="w-full p-4 flex items-center justify-between border-b border-outline-variant/30 touch-feedback">
+                    <div class="flex items-center gap-3">
+                        <span class="material-symbols-outlined text-primary">upload</span>
+                        <span class="text-body text-primary" data-i18n="data_import">Import Data</span>
+                    </div>
+                    <span class="material-symbols-outlined text-on-surface-variant">arrow_forward_ios</span>
+                </button>
+                <button onclick="app.backupData()" class="w-full p-4 flex items-center justify-between touch-feedback">
+                    <div class="flex items-center gap-3">
+                        <span class="material-symbols-outlined text-primary">backup</span>
+                        <span class="text-body text-primary" data-i18n="backup">Backup</span>
+                    </div>
+                    <span class="material-symbols-outlined text-on-surface-variant">arrow_forward_ios</span>
+                </button>
+            </section>
+
+            <section class="bg-surface-variant rounded-card overflow-hidden">
+                <div class="p-4 border-b border-outline-variant/30">
+                    <h3 class="text-label text-on-surface-variant uppercase" data-i18n="about">About</h3>
+                </div>
+                <div class="p-4 flex items-center justify-between border-b border-outline-variant/30">
+                    <span class="text-body text-primary" data-i18n="version">Version</span>
+                    <span class="text-small text-on-surface-variant">2.0.0</span>
+                </div>
+                <button onclick="app.showPrivacyPolicy()" class="w-full p-4 flex items-center justify-between border-b border-outline-variant/30 touch-feedback">
+                    <span class="text-body text-primary" data-i18n="privacy_policy">Privacy Policy</span>
+                    <span class="material-symbols-outlined text-on-surface-variant">arrow_forward_ios</span>
+                </button>
+                <button onclick="app.showTerms()" class="w-full p-4 flex items-center justify-between touch-feedback">
+                    <span class="text-body text-primary" data-i18n="terms">Terms of Service</span>
+                    <span class="material-symbols-outlined text-on-surface-variant">arrow_forward_ios</span>
+                </button>
+            </section>
+
+            <button onclick="app.logout()" class="w-full py-4 bg-error-container text-error rounded-button font-title text-center touch-feedback">
+                <span data-i18n="logout">Logout</span>
+            </button>
+        </main>
+    </div>
+
+    <!-- ==================== BOTTOM NAVIGATION ==================== -->
+    <nav id="bottom-nav" class="fixed bottom-0 left-0 right-0 z-50 bg-surface/95 backdrop-blur-md border-t border-outline-variant hidden">
+        <div class="max-w-md mx-auto flex justify-around items-center px-6 pb-safe pt-2">
+            <button onclick="app.goToPage('dashboard')" class="nav-btn flex flex-col items-center justify-center gap-1 py-2 px-4 touch-feedback" data-page="dashboard">
+                <span class="material-symbols-outlined text-on-surface-variant">home</span>
+                <span class="text-micro text-on-surface-variant uppercase" data-i18n="home">Home</span>
+            </button>
+            <button onclick="app.goToPage('subscriptions')" class="nav-btn flex flex-col items-center justify-center gap-1 py-2 px-4 touch-feedback" data-page="subscriptions">
+                <span class="material-symbols-outlined text-on-surface-variant">subscriptions</span>
+                <span class="text-micro text-on-surface-variant uppercase" data-i18n="subs">Subs</span>
+            </button>
+            <button onclick="app.goToPage('alerts')" class="nav-btn flex flex-col items-center justify-center gap-1 py-2 px-4 touch-feedback relative" data-page="alerts">
+                <span class="material-symbols-outlined text-on-surface-variant">notifications</span>
+                <span class="text-micro text-on-surface-variant uppercase" data-i18n="alerts">Alerts</span>
+                <span id="nav-badge" class="absolute top-1 right-2 w-4 h-4 bg-secondary rounded-full text-[8px] text-on-secondary flex items-center justify-center hidden">0</span>
+            </button>
+            <button onclick="app.goToPage('settings')" class="nav-btn flex flex-col items-center justify-center gap-1 py-2 px-4 touch-feedback" data-page="settings">
+                <span class="material-symbols-outlined text-on-surface-variant">person</span>
+                <span class="text-micro text-on-surface-variant uppercase" data-i18n="profile">Profile</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ==================== FLOATING ACTION BUTTON ==================== -->
+    <button id="fab" onclick="app.goToPage('add')" class="fixed right-6 bottom-24 w-14 h-14 bg-secondary text-on-secondary rounded-2xl flex items-center justify-center shadow-fab z-40 touch-feedback hidden">
+        <span class="material-symbols-outlined text-3xl">add</span>
+    </button>
+
+    <!-- ==================== TOAST CONTAINER ==================== -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- ==================== DELETE CONFIRMATION MODAL ==================== -->
+    <div id="delete-modal" class="modal-overlay" onclick="app.closeDeleteModal(event)">
+        <div class="modal-sheet p-6" onclick="event.stopPropagation()">
+            <div class="w-12 h-1 bg-outline-variant rounded-full mx-auto mb-6"></div>
+            <h3 class="text-headline text-primary text-center mb-2" data-i18n="confirm_delete">Are you sure?</h3>
+            <p class="text-body text-on-surface-variant text-center mb-6">This action cannot be undone.</p>
+            <div class="flex gap-3">
+                <button onclick="app.closeDeleteModal()" class="flex-1 py-3 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant">
+                    <span data-i18n="cancel">Cancel</span>
+                </button>
+                <button onclick="app.confirmDelete()" class="flex-1 py-3 bg-error text-on-error rounded-button font-title touch-feedback">
+                    <span data-i18n="delete">Delete</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== JAVASCRIPT ==================== -->
+    <script>
+        // ==================== API CLIENT ====================
+        const API = {
+            baseUrl: window.location.origin,
+            token: localStorage.getItem('auth_token') || '',
+
+            async request(method, endpoint, data = null) {
+                const url = `${this.baseUrl}/api${endpoint}`;
+                const options = {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${this.token}`
+                    }
+                };
+                if (data) options.body = JSON.stringify(data);
+
+                try {
+                    const response = await fetch(url, options);
+                    const result = await response.json();
+                    if (!response.ok) throw new Error(result.error || 'Request failed');
+                    return result;
+                } catch (error) {
+                    console.error('API Error:', error);
+                    throw error;
+                }
+            },
+
+            get(endpoint) { return this.request('GET', endpoint); },
+            post(endpoint, data) { return this.request('POST', endpoint, data); },
+            put(endpoint, data) { return this.request('PUT', endpoint, data); },
+            del(endpoint) { return this.request('DELETE', endpoint); }
+        };
+
+        // ==================== I18N ====================
+        const TRANSLATIONS = {
+            tr: {
+                app_name: "Abonelik Dedektifi", welcome: "Hoş geldin", monthly_spending: "Aylık Harcama",
+                active_subs: "Aktif Abonelik", upcoming: "Yaklaşan", recent_subs: "Son Abonelikler",
+                view_all: "Tümünü Gör", potential_savings: "Potansiyel Tasarruf", review_now: "Şimdi İncele",
+                home: "Ana Sayfa", subs: "Abonelikler", alerts: "Bildirimler", profile: "Profil",
+                settings: "Ayarlar", add_sub: "Abonelik Ekle", cancel_reminder: "İptal Hatırlatıcısı",
+                price_history: "Fiyat Geçmişi", total_spent: "Toplam Harcama", next_payment: "Sonraki Ödeme",
+                monthly: "Aylık", annual: "Yıllık", weekly: "Haftalık", trial: "Deneme", cancelled: "İptal Edildi",
+                scan_email: "E-posta Tara", upload_statement: "Banka Ekstresi Yükle", connect_gmail: "Gmail'e Bağlan",
+                notifications: "Bildirimler", pending: "Bekleyen", this_month: "Bu Ay", history: "Geçmiş",
+                language: "Dil", theme: "Tema", dark: "Koyu", light: "Açık", turkish: "Türkçe", english: "English",
+                save: "Kaydet", cancel: "İptal", delete: "Sil", edit: "Düzenle", name: "İsim", amount: "Tutar",
+                currency: "Para Birimi", category: "Kategori", renewal_date: "Yenileme Tarihi", frequency: "Sıklık",
+                notes: "Notlar", search: "Ara", no_subs: "Henüz abonelik eklenmemiş", days_left: "gün kaldı",
+                price_increased: "Zamlandı", trial_ending: "Deneme bitiyor", payment_success: "Ödeme başarılı",
+                days_ago: "gün önce", just_now: "az önce", spending_trend: "Harcama Trendi",
+                vs_last_month: "geçen aya göre", logout: "Çıkış Yap", account: "Hesap",
+                notifications_settings: "Bildirim Ayarları", data_export: "Veri Dışa Aktar",
+                data_import: "Veri İçe Aktar", about: "Hakkında", version: "Versiyon",
+                privacy_policy: "Gizlilik Politikası", terms: "Kullanım Koşulları", backup: "Yedekle",
+                auto_detect: "Otomatik Tespit", scanning: "Taranıyor...", found: "bulundu",
+                scan_complete: "Tarama tamamlandı", no_results: "Sonuç bulunamadı", drop_file: "Dosyayı buraya bırak",
+                supported_formats: "Desteklenen formatlar: PDF, CSV", analyzing: "Analiz ediliyor...",
+                subscriptions_found: "abonelik bulundu", confirm_delete: "Silmek istediğine emin misin?",
+                subscription_added: "Abonelik eklendi", subscription_updated: "Abonelik güncellendi",
+                subscription_deleted: "Abonelik silindi", error_occurred: "Bir hata oluştu",
+                reminder_set: "Hatırlatıcı ayarlandı", price_alert: "Fiyat Alarmı",
+                budget_limit: "Bütçe Limiti", spending_insights: "Harcama Analizi",
+                category_entertainment: "Eğlence", category_software: "Yazılım", category_music: "Müzik",
+                category_cloud: "Bulut", category_fitness: "Fitness", category_news: "Haber",
+                category_gaming: "Oyun", category_other: "Diğer", status_active: "Aktif",
+                pay_monthly: "Aylık Öde", pay_yearly: "Yıllık Öde", free_trial: "Ücretsiz Deneme",
+                renews_on: "tarihinde yenileniyor", payment_method: "Ödeme Yöntemi",
+                get_started: "Hemen Başla", skip: "Atla",
+                onboarding_title: "Unuttuğun abonelikler cebinde kalsın",
+                onboarding_desc: "Gereksiz harcamaları anında tespit edin ve bütçenizi kontrol altına alın.",
+                secure: "GÜVENLİ", quick_scan: "HIZLI TARAMA",
+                upload_desc: "PDF formatındaki banka dökümlerini analiz etmemiz için buraya yükle.",
+                email_desc: "Gelen kutunuzdaki fatura ve onay e-postalarını otomatik olarak tarayalım.",
+                scan_desc: "Son 12 aylık veriler inceleniyor.", details: "Detaylar", appearance: "Görünüm",
+                data: "Veri", renewal_reminders: "Yenileme Hatırlatıcıları", price_alerts: "Fiyat Uyarıları",
+                budget_alerts: "Bütçe Uyarıları", mark_read: "Okundu İşaretle",
+                delete_desc: "Bu işlem geri alınamaz.", since_start: "Başlangıçtan beri"
+            },
+            en: {
+                app_name: "Subscription Detector", welcome: "Welcome", monthly_spending: "Monthly Spending",
+                active_subs: "Active Subs", upcoming: "Upcoming", recent_subs: "Recent Subs",
+                view_all: "View All", potential_savings: "Potential Savings", review_now: "Review Now",
+                home: "Home", subs: "Subs", alerts: "Alerts", profile: "Profile", settings: "Settings",
+                add_sub: "Add Subscription", cancel_reminder: "Cancel Reminder", price_history: "Price History",
+                total_spent: "Total Spent", next_payment: "Next Payment", monthly: "Monthly", annual: "Annual",
+                weekly: "Weekly", trial: "Trial", cancelled: "Cancelled", scan_email: "Scan Email",
+                upload_statement: "Upload Statement", connect_gmail: "Connect Gmail",
+                notifications: "Notifications", pending: "Pending", this_month: "This Month", history: "History",
+                language: "Language", theme: "Theme", dark: "Dark", light: "Light", turkish: "Turkish",
+                english: "English", save: "Save", cancel: "Cancel", delete: "Delete", edit: "Edit",
+                name: "Name", amount: "Amount", currency: "Currency", category: "Category",
+                renewal_date: "Renewal Date", frequency: "Frequency", notes: "Notes", search: "Search",
+                no_subs: "No subscriptions yet", days_left: "days left", price_increased: "Price Increased",
+                trial_ending: "Trial Ending", payment_success: "Payment Successful", days_ago: "days ago",
+                just_now: "just now", spending_trend: "Spending Trend", vs_last_month: "vs last month",
+                logout: "Logout", account: "Account", notifications_settings: "Notification Settings",
+                data_export: "Export Data", data_import: "Import Data", about: "About", version: "Version",
+                privacy_policy: "Privacy Policy", terms: "Terms of Service", backup: "Backup",
+                auto_detect: "Auto Detect", scanning: "Scanning...", found: "found",
+                scan_complete: "Scan Complete", no_results: "No results found", drop_file: "Drop file here",
+                supported_formats: "Supported formats: PDF, CSV", analyzing: "Analyzing...",
+                subscriptions_found: "subscriptions found", confirm_delete: "Are you sure you want to delete?",
+                subscription_added: "Subscription added", subscription_updated: "Subscription updated",
+                subscription_deleted: "Subscription deleted", error_occurred: "An error occurred",
+                reminder_set: "Reminder set", price_alert: "Price Alert", budget_limit: "Budget Limit",
+                spending_insights: "Spending Insights", category_entertainment: "Entertainment",
+                category_software: "Software", category_music: "Music", category_cloud: "Cloud",
+                category_fitness: "Fitness", category_news: "News", category_gaming: "Gaming",
+                category_other: "Other", status_active: "Active", pay_monthly: "Pay Monthly",
+                pay_yearly: "Pay Yearly", free_trial: "Free Trial", renews_on: "renews on",
+                payment_method: "Payment Method", get_started: "Get Started", skip: "Skip",
+                onboarding_title: "Track Every Subscription",
+                onboarding_desc: "Never miss a payment or overpay again. Smart tracking for all your recurring expenses.",
+                secure: "SECURE", quick_scan: "QUICK SCAN",
+                upload_desc: "Upload your bank statement in PDF format for analysis.",
+                email_desc: "Automatically scan your inbox for subscription emails.",
+                scan_desc: "Analyzing last 12 months of data.", details: "Details", appearance: "Appearance",
+                data: "Data", renewal_reminders: "Renewal Reminders", price_alerts: "Price Alerts",
+                budget_alerts: "Budget Alerts", mark_read: "Mark Read",
+                delete_desc: "This action cannot be undone.", since_start: "Since start"
+            }
+        };
+
+        // ==================== APP STATE ====================
+        const AppState = {
+            currentPage: 'onboarding',
+            pageHistory: [],
+            language: localStorage.getItem('lang') || 'tr',
+            theme: localStorage.getItem('theme') || 'dark',
+            user: null,
+            subscriptions: [],
+            notifications: [],
+            settings: {},
+            currentSubscription: null,
+            deleteTarget: null,
+            filterCategory: 'all',
+            searchQuery: '',
+            isLoading: false
+        };
+
+        // ==================== APP CONTROLLER ====================
+        const app = {
+            // --- Initialization ---
+            async init() {
+                this.applyTheme();
+                this.applyLanguage();
+                this.setupEventListeners();
+
+                // Check authentication
+                const token = localStorage.getItem('auth_token');
+                if (token) {
+                    API.token = token;
+                    try {
+                        const result = await API.get('/auth/me');
+                        AppState.user = result.user;
+                        this.updateUserUI();
+                        this.goToPage('dashboard', true);
+                    } catch (error) {
+                        localStorage.removeItem('auth_token');
+                        this.goToPage('login', true);
+                    }
+                } else {
+                    if (localStorage.getItem('onboarding_complete')) {
+                        this.goToPage('login', true);
+                    }
+                }
+            },
+
+            setupEventListeners() {
+                const searchInput = document.getElementById('sub-search');
+                if (searchInput) {
+                    searchInput.addEventListener('input', (e) => {
+                        AppState.searchQuery = e.target.value.toLowerCase();
+                        this.renderSubscriptionsList();
+                    });
+                }
+
+                document.querySelectorAll('#category-filters button').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('#category-filters button').forEach(b => {
+                            b.classList.remove('bg-secondary', 'text-on-secondary');
+                            b.classList.add('bg-surface-variant', 'text-primary');
+                        });
+                        btn.classList.remove('bg-surface-variant', 'text-primary');
+                        btn.classList.add('bg-secondary', 'text-on-secondary');
+                        AppState.filterCategory = btn.dataset.category;
+                        this.renderSubscriptionsList();
+                    });
+                });
+            },
+
+            // --- Authentication ---
+            async login(event) {
+                event.preventDefault();
+                const email = document.getElementById('login-email').value;
+                const password = document.getElementById('login-password').value;
+
+                try {
+                    const result = await API.post('/auth/login', { email, password });
+                    localStorage.setItem('auth_token', result.token);
+                    API.token = result.token;
+                    AppState.user = result.user;
+                    this.updateUserUI();
+                    this.showToast('Login successful');
+                    this.goToPage('dashboard', true);
+                } catch (error) {
+                    this.showToast(error.message || 'Login failed');
+                }
+            },
+
+            async register(event) {
+                event.preventDefault();
+                const data = {
+                    name: document.getElementById('reg-name').value,
+                    email: document.getElementById('reg-email').value,
+                    password: document.getElementById('reg-password').value,
+                    language: document.getElementById('reg-language').value,
+                    theme: document.getElementById('reg-theme').value
+                };
+
+                try {
+                    const result = await API.post('/auth/register', data);
+                    localStorage.setItem('auth_token', result.token);
+                    API.token = result.token;
+                    AppState.user = result.user;
+                    this.changeLanguage(result.user.language);
+                    this.changeTheme(result.user.theme);
+                    this.updateUserUI();
+                    this.showToast('Account created!');
+                    this.goToPage('dashboard', true);
+                } catch (error) {
+                    this.showToast(error.message || 'Registration failed');
+                }
+            },
+
+            async logout() {
+                try {
+                    await API.post('/auth/logout');
+                } catch (e) {}
+                localStorage.removeItem('auth_token');
+                localStorage.removeItem('onboarding_complete');
+                AppState.user = null;
+                AppState.subscriptions = [];
+                AppState.notifications = [];
+                location.reload();
+            },
+
+            updateUserUI() {
+                if (!AppState.user) return;
+                const name = AppState.user.name || 'User';
+                const email = AppState.user.email || '';
+                const avatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=515e7a&color=fff`;
+
+                const avatarImg = document.getElementById('user-avatar');
+                if (avatarImg) avatarImg.src = avatar;
+
+                const settingsAvatar = document.getElementById('settings-avatar');
+                if (settingsAvatar) settingsAvatar.src = avatar;
+
+                const settingsName = document.getElementById('settings-name');
+                if (settingsName) settingsName.textContent = name;
+
+                const settingsEmail = document.getElementById('settings-email');
+                if (settingsEmail) settingsEmail.textContent = email;
+            },
+
+            // --- Navigation ---
+            goToPage(page, replace = false) {
+                if (!replace) AppState.pageHistory.push(AppState.currentPage);
+
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                const targetPage = document.getElementById(`page-${page}`);
+                if (targetPage) {
+                    targetPage.classList.add('active');
+                    AppState.currentPage = page;
+                }
+
+                this.updateNavVisibility();
+                this.updateNavActiveState(page);
+
+                if (page === 'dashboard') this.renderDashboard();
+                if (page === 'subscriptions') this.renderSubscriptionsList();
+                if (page === 'alerts') this.renderNotifications();
+                if (page === 'details' && AppState.currentSubscription) this.renderDetails();
+                if (page === 'settings') this.loadSettings();
+
+                window.scrollTo(0, 0);
+            },
+
+            goBack() {
+                const prev = AppState.pageHistory.pop();
+                if (prev) {
+                    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                    const target = document.getElementById(`page-${prev}`);
+                    if (target) {
+                        target.classList.add('active');
+                        AppState.currentPage = prev;
+                    }
+                    this.updateNavVisibility();
+                    this.updateNavActiveState(prev);
+                } else {
+                    this.goToPage('dashboard', true);
+                }
+            },
+
+            completeOnboarding() {
+                localStorage.setItem('onboarding_complete', 'true');
+                this.goToPage('login', true);
+            },
+
+            skipOnboarding() {
+                localStorage.setItem('onboarding_complete', 'true');
+                this.goToPage('login', true);
+            },
+
+            updateNavVisibility() {
+                const nav = document.getElementById('bottom-nav');
+                const fab = document.getElementById('fab');
+                const hideOn = ['onboarding', 'login', 'register', 'add', 'details', 'scan'];
+
+                if (hideOn.includes(AppState.currentPage)) {
+                    nav.classList.add('hidden');
+                    fab.classList.add('hidden');
+                } else {
+                    nav.classList.remove('hidden');
+                    fab.classList.remove('hidden');
+                }
+            },
+
+            updateNavActiveState(page) {
+                document.querySelectorAll('.nav-btn').forEach(btn => {
+                    const icon = btn.querySelector('.material-symbols-outlined');
+                    const text = btn.querySelector('.text-micro');
+
+                    if (btn.dataset.page === page) {
+                        icon.classList.add('text-secondary');
+                        icon.classList.remove('text-on-surface-variant');
+                        icon.style.fontVariationSettings = "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24";
+                        text.classList.add('text-secondary');
+                        text.classList.remove('text-on-surface-variant');
+                    } else {
+                        icon.classList.remove('text-secondary');
+                        icon.classList.add('text-on-surface-variant');
+                        icon.style.fontVariationSettings = "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24";
+                        text.classList.remove('text-secondary');
+                        text.classList.add('text-on-surface-variant');
+                    }
+                });
+            },
+
+            // --- Theme & Language ---
+            applyTheme() {
+                const html = document.documentElement;
+                if (AppState.theme === 'dark') {
+                    html.classList.add('dark');
+                    html.classList.remove('light');
+                } else {
+                    html.classList.remove('dark');
+                    html.classList.add('light');
+                }
+
+                const metaTheme = document.querySelector('meta[name="theme-color"]');
+                if (metaTheme) metaTheme.content = AppState.theme === 'dark' ? '#1A1D23' : '#fbf8fb';
+
+                const themeSelect = document.getElementById('settings-theme');
+                if (themeSelect) themeSelect.value = AppState.theme;
+            },
+
+            async changeTheme(theme) {
+                AppState.theme = theme;
+                localStorage.setItem('theme', theme);
+                this.applyTheme();
+
+                if (AppState.user) {
+                    try {
+                        await API.put('/user', { theme });
+                    } catch (e) {}
+                }
+
+                this.showToast(TRANSLATIONS[AppState.language].theme + ': ' + TRANSLATIONS[AppState.language][theme]);
+            },
+
+            applyLanguage() {
+                const html = document.documentElement;
+                html.lang = AppState.language;
+
+                document.querySelectorAll('[data-i18n]').forEach(el => {
+                    const key = el.dataset.i18n;
+                    if (TRANSLATIONS[AppState.language][key]) {
+                        el.textContent = TRANSLATIONS[AppState.language][key];
+                    }
+                });
+
+                document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                    const key = el.dataset.i18nPlaceholder;
+                    if (TRANSLATIONS[AppState.language][key]) {
+                        el.placeholder = TRANSLATIONS[AppState.language][key];
+                    }
+                });
+
+                const langSelect = document.getElementById('settings-language');
+                if (langSelect) langSelect.value = AppState.language;
+            },
+
+            async changeLanguage(lang) {
+                AppState.language = lang;
+                localStorage.setItem('lang', lang);
+                this.applyLanguage();
+
+                if (AppState.user) {
+                    try {
+                        await API.put('/user', { language: lang });
+                    } catch (e) {}
+                }
+
+                this.showToast(TRANSLATIONS[lang].language + ': ' + TRANSLATIONS[lang][lang === 'tr' ? 'turkish' : 'english']);
+            },
+
+            // --- Dashboard ---
+            async renderDashboard() {
+                try {
+                    const [statsResult, subsResult] = await Promise.all([
+                        API.get('/subscriptions/stats'),
+                        API.get('/subscriptions')
+                    ]);
+
+                    AppState.subscriptions = subsResult.subscriptions || [];
+
+                    const monthlyTotal = statsResult.monthly_total || 0;
+                    const totalEl = document.getElementById('dashboard-total');
+                    if (totalEl) {
+                        totalEl.textContent = AppState.language === 'tr' 
+                            ? `₺${monthlyTotal.toFixed(2)}` 
+                            : `$${monthlyTotal.toFixed(2)}`;
+                    }
+
+                    const activeCountEl = document.getElementById('dashboard-active-count');
+                    if (activeCountEl) activeCountEl.textContent = statsResult.active_count || 0;
+
+                    const upcomingEl = document.getElementById('dashboard-upcoming-count');
+                    if (upcomingEl) upcomingEl.textContent = statsResult.upcoming_renewals || 0;
+
+                    const recentList = document.getElementById('dashboard-recent-list');
+                    if (recentList) {
+                        const recent = AppState.subscriptions.slice(0, 3);
+                        recentList.innerHTML = recent.map((sub, i) => this.createSubscriptionCard(sub, i)).join('');
+                    }
+                } catch (error) {
+                    console.error('Dashboard error:', error);
+                }
+            },
+
+            createSubscriptionCard(sub, index = 0) {
+                const isAnnual = sub.frequency === 'annual';
+                const freqLabel = TRANSLATIONS[AppState.language][sub.frequency] || sub.frequency;
+                const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
+                const symbol = sub.currency === 'USD' ? '$' : '₺';
+
+                return `
+                    <div class="bg-surface-variant p-4 rounded-card flex items-center gap-4 touch-feedback animate-fade-in" 
+                         style="animation-delay: ${index * 0.05}s"
+                         onclick="app.viewSubscription(${sub.id})">
+                        <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style="background: ${sub.color}20">
+                            <span class="material-symbols-outlined" style="color: ${sub.color}; font-variation-settings: 'FILL' 1;">${sub.icon}</span>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <h4 class="text-title text-primary truncate">${sub.name}</h4>
+                            <p class="text-small text-on-surface-variant/60">
+                                ${TRANSLATIONS[AppState.language].renews_on} ${sub.renewal_date}
+                            </p>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <p class="text-title text-primary">${symbol}${amount.toFixed(2)}</p>
+                            <span class="inline-block px-2 py-0.5 rounded-chip bg-secondary/10 text-secondary text-micro uppercase">
+                                ${isAnnual ? TRANSLATIONS[AppState.language].annual : TRANSLATIONS[AppState.language].monthly}
+                            </span>
+                        </div>
+                    </div>
+                `;
+            },
+
+            // --- Subscriptions List ---
+            async renderSubscriptionsList() {
+                const list = document.getElementById('subscriptions-list');
+                if (!list) return;
+
+                try {
+                    const result = await API.get('/subscriptions');
+                    AppState.subscriptions = result.subscriptions || [];
+                } catch (error) {
+                    console.error('Failed to load subscriptions:', error);
+                }
+
+                let filtered = AppState.subscriptions.filter(s => s.status === 'active');
+
+                if (AppState.filterCategory !== 'all') {
+                    filtered = filtered.filter(s => s.category === AppState.filterCategory);
+                }
+
+                if (AppState.searchQuery) {
+                    filtered = filtered.filter(s => 
+                        s.name.toLowerCase().includes(AppState.searchQuery) ||
+                        (s.description && s.description.toLowerCase().includes(AppState.searchQuery))
+                    );
+                }
+
+                if (filtered.length === 0) {
+                    list.innerHTML = `
+                        <div class="text-center py-12">
+                            <span class="material-symbols-outlined text-6xl text-outline-variant mb-4">inbox</span>
+                            <p class="text-body text-on-surface-variant">${TRANSLATIONS[AppState.language].no_subs}</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                list.innerHTML = filtered.map((sub, i) => this.createSubscriptionCard(sub, i)).join('');
+            },
+
+            // --- Subscription Details ---
+            viewSubscription(id) {
+                const sub = AppState.subscriptions.find(s => s.id === id);
+                if (!sub) return;
+
+                AppState.currentSubscription = sub;
+                this.goToPage('details');
+            },
+
+            renderDetails() {
+                const sub = AppState.currentSubscription;
+                if (!sub) return;
+
+                const container = document.getElementById('details-content');
+                if (!container) return;
+
+                const symbol = sub.currency === 'USD' ? '$' : '₺';
+                const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
+                const totalSpent = amount * (sub.frequency === 'annual' ? 1 : 12);
+
+                container.innerHTML = `
+                    <section class="flex flex-col items-center text-center">
+                        <div class="w-20 h-20 rounded-full flex items-center justify-center mb-4" style="background: ${sub.color}20">
+                            <span class="material-symbols-outlined text-4xl" style="color: ${sub.color}; font-variation-settings: 'FILL' 1;">${sub.icon}</span>
+                        </div>
+                        <h2 class="text-display text-primary mb-1">${sub.name}</h2>
+                        <div class="flex items-baseline gap-2">
+                            <span class="text-[28px] leading-none font-bold text-primary">${symbol}${amount.toFixed(2)}</span>
+                            <span class="text-label text-on-surface-variant">/ ${TRANSLATIONS[AppState.language][sub.frequency]}</span>
+                        </div>
+                        <p class="text-body text-on-surface-variant mt-2">
+                            ${TRANSLATIONS[AppState.language].next_payment}: <span class="text-title text-primary">${sub.renewal_date}</span>
+                        </p>
+                    </section>
+
+                    <section class="bg-surface-variant rounded-card p-5 shadow-card">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-title text-primary">${TRANSLATIONS[AppState.language].spending_trend}</h3>
+                            <span class="text-label text-secondary bg-secondary/10 px-2 py-1 rounded-chip">12 MONTHS</span>
+                        </div>
+                        <div class="relative h-32 w-full">
+                            <div class="absolute inset-0 bezier-graph bg-gradient-to-t from-primary/5 to-primary/20 rounded-lg"></div>
+                            <svg class="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
+                                <path d="M0 80 Q 5 75, 10 75 T 20 78 T 30 60 T 40 62 T 50 45 T 60 48 T 70 30 T 80 32 T 90 10 T 100 12" 
+                                      fill="none" stroke="var(--primary)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+                                <circle cx="30" cy="60" r="3" fill="var(--secondary)"/>
+                                <circle cx="70" cy="30" r="3" fill="var(--secondary)"/>
+                                <circle cx="90" cy="10" r="3" fill="var(--secondary)"/>
+                            </svg>
+                        </div>
+                        <div class="flex justify-between mt-4">
+                            <span class="text-micro text-on-surface-variant">MAY '25</span>
+                            <span class="text-micro text-on-surface-variant">NOV '25</span>
+                            <span class="text-micro text-on-surface-variant">APR '26</span>
+                        </div>
+                    </section>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-surface-variant rounded-card p-4 shadow-card">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="material-symbols-outlined text-secondary text-sm">trending_up</span>
+                                <span class="text-label text-on-surface-variant">${TRANSLATIONS[AppState.language].price_history}</span>
+                            </div>
+                            <div>
+                                <span class="text-headline text-primary">3x</span>
+                                <span class="text-small text-on-surface-variant block">${TRANSLATIONS[AppState.language].price_increased}</span>
+                            </div>
+                        </div>
+                        <div class="bg-surface-variant rounded-card p-4 shadow-card">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="material-symbols-outlined text-primary text-sm">payments</span>
+                                <span class="text-label text-on-surface-variant">${TRANSLATIONS[AppState.language].total_spent}</span>
+                            </div>
+                            <div>
+                                <span class="text-headline text-primary">${symbol}${totalSpent.toFixed(0)}</span>
+                                <span class="text-small text-on-surface-variant block">${TRANSLATIONS[AppState.language].since_start}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <button onclick="app.setCancelReminder(${sub.id})" class="w-full py-4 rounded-button border-2 border-secondary text-secondary font-headline hover:bg-secondary hover:text-on-secondary transition-all touch-feedback">
+                            ${TRANSLATIONS[AppState.language].cancel_reminder}
+                        </button>
+                        <button onclick="app.showDeleteModal(${sub.id})" class="w-full py-3 rounded-button border border-error text-error font-title hover:bg-error hover:text-on-error transition-all touch-feedback">
+                            ${TRANSLATIONS[AppState.language].delete}
+                        </button>
+                    </div>
+                `;
+            },
+
+            editCurrentSubscription() {
+                if (!AppState.currentSubscription) return;
+                const sub = AppState.currentSubscription;
+
+                document.getElementById('sub-id').value = sub.id;
+                document.getElementById('sub-name').value = sub.name;
+                document.getElementById('sub-amount').value = sub.amount;
+                document.getElementById('sub-currency').value = sub.currency;
+                document.getElementById('sub-category').value = sub.category;
+                document.getElementById('sub-renewal-date').value = sub.renewal_date;
+                document.getElementById('sub-payment').value = sub.payment_method;
+                document.getElementById('sub-notes').value = sub.notes || '';
+
+                document.querySelectorAll('.freq-btn').forEach(btn => {
+                    if (btn.dataset.freq === sub.frequency) {
+                        btn.classList.add('bg-secondary', 'text-on-secondary', 'border-secondary');
+                        btn.classList.remove('border-outline-variant', 'text-primary');
+                    } else {
+                        btn.classList.remove('bg-secondary', 'text-on-secondary', 'border-secondary');
+                        btn.classList.add('border-outline-variant', 'text-primary');
+                    }
+                });
+                document.getElementById('sub-frequency').value = sub.frequency;
+
+                document.getElementById('add-page-title').textContent = TRANSLATIONS[AppState.language].edit;
+                this.goToPage('add');
+            },
+
+            // --- Add/Edit ---
+            selectFrequency(btn) {
+                document.querySelectorAll('.freq-btn').forEach(b => {
+                    b.classList.remove('bg-secondary', 'text-on-secondary', 'border-secondary');
+                    b.classList.add('border-outline-variant', 'text-primary');
+                });
+                btn.classList.add('bg-secondary', 'text-on-secondary', 'border-secondary');
+                btn.classList.remove('border-outline-variant', 'text-primary');
+                document.getElementById('sub-frequency').value = btn.dataset.freq;
+            },
+
+            async saveSubscription(event) {
+                event.preventDefault();
+
+                const id = document.getElementById('sub-id').value;
+                const sub = {
+                    name: document.getElementById('sub-name').value,
+                    amount: parseFloat(document.getElementById('sub-amount').value),
+                    currency: document.getElementById('sub-currency').value,
+                    category: document.getElementById('sub-category').value,
+                    frequency: document.getElementById('sub-frequency').value,
+                    renewal_date: document.getElementById('sub-renewal-date').value,
+                    payment_method: document.getElementById('sub-payment').value,
+                    notes: document.getElementById('sub-notes').value,
+                    icon: this.getIconForCategory(document.getElementById('sub-category').value),
+                    color: this.getColorForCategory(document.getElementById('sub-category').value),
+                };
+
+                try {
+                    if (id) {
+                        await API.put(`/subscriptions/${id}`, sub);
+                        this.showToast(TRANSLATIONS[AppState.language].subscription_updated);
+                    } else {
+                        await API.post('/subscriptions', sub);
+                        this.showToast(TRANSLATIONS[AppState.language].subscription_added);
+                    }
+
+                    this.resetForm();
+                    this.goToPage('subscriptions');
+                } catch (error) {
+                    this.showToast(error.message || TRANSLATIONS[AppState.language].error_occurred);
+                }
+            },
+
+            resetForm() {
+                document.getElementById('subscription-form').reset();
+                document.getElementById('sub-id').value = '';
+                document.getElementById('add-page-title').textContent = TRANSLATIONS[AppState.language].add_sub;
+                document.querySelectorAll('.freq-btn').forEach(b => {
+                    b.classList.remove('bg-secondary', 'text-on-secondary', 'border-secondary');
+                    b.classList.add('border-outline-variant', 'text-primary');
+                });
+                const monthlyBtn = document.querySelector('[data-freq="monthly"]');
+                if (monthlyBtn) monthlyBtn.classList.add('bg-secondary', 'text-on-secondary', 'border-secondary');
+                document.getElementById('sub-frequency').value = 'monthly';
+            },
+
+            getIconForCategory(cat) {
+                const icons = { entertainment: 'movie', software: 'code', music: 'music_note', cloud: 'cloud', fitness: 'fitness_center', news: 'newspaper', gaming: 'sports_esports', other: 'subscriptions' };
+                return icons[cat] || 'subscriptions';
+            },
+
+            getColorForCategory(cat) {
+                const colors = { entertainment: '#e50914', software: '#6366f1', music: '#1db954', cloud: '#007aff', fitness: '#f97316', news: '#eab308', gaming: '#8b5cf6', other: '#6b7280' };
+                return colors[cat] || '#6b7280';
+            },
+
+            // --- Delete ---
+            showDeleteModal(id) {
+                AppState.deleteTarget = id;
+                document.getElementById('delete-modal').classList.add('active');
+                document.body.style.overflow = 'hidden';
+            },
+
+            closeDeleteModal(event) {
+                if (event && event.target !== event.currentTarget) return;
+                document.getElementById('delete-modal').classList.remove('active');
+                document.body.style.overflow = '';
+                AppState.deleteTarget = null;
+            },
+
+            async confirmDelete() {
+                if (!AppState.deleteTarget) return;
+
+                try {
+                    await API.del(`/subscriptions/${AppState.deleteTarget}`);
+                    this.showToast(TRANSLATIONS[AppState.language].subscription_deleted);
+                } catch (error) {
+                    this.showToast(error.message || 'Delete failed');
+                }
+
+                this.closeDeleteModal();
+                this.goToPage('subscriptions');
+            },
+
+            // --- Notifications ---
+            async renderNotifications() {
+                const list = document.getElementById('notifications-list');
+                const history = document.getElementById('notifications-history');
+                if (!list || !history) return;
+
+                try {
+                    const result = await API.get('/notifications');
+                    AppState.notifications = result.notifications || [];
+                } catch (error) {
+                    console.error('Failed to load notifications:', error);
+                }
+
+                const unread = AppState.notifications.filter(n => !n.is_read);
+                const read = AppState.notifications.filter(n => n.is_read);
+
+                const pendingEl = document.getElementById('alerts-pending');
+                if (pendingEl) pendingEl.textContent = unread.length;
+
+                const badge = document.getElementById('nav-badge');
+                if (badge) {
+                    if (unread.length > 0) {
+                        badge.textContent = unread.length;
+                        badge.classList.remove('hidden');
+                    } else {
+                        badge.classList.add('hidden');
+                    }
+                }
+
+                const monthTotal = AppState.subscriptions
+                    .filter(s => s.status === 'active')
+                    .reduce((sum, s) => {
+                        const amount = s.currency === 'USD' ? s.amount * 32 : s.amount;
+                        return sum + (s.frequency === 'annual' ? amount / 12 : amount);
+                    }, 0);
+
+                const monthTotalEl = document.getElementById('alerts-month-total');
+                if (monthTotalEl) {
+                    monthTotalEl.textContent = AppState.language === 'tr' ? `₺${monthTotal.toFixed(0)}` : `$${monthTotal.toFixed(0)}`;
+                }
+
+                if (unread.length === 0) {
+                    list.innerHTML = `
+                        <div class="text-center py-8">
+                            <span class="material-symbols-outlined text-4xl text-outline-variant mb-2">notifications_off</span>
+                            <p class="text-body text-on-surface-variant">${TRANSLATIONS[AppState.language].no_results}</p>
+                        </div>
+                    `;
+                } else {
+                    list.innerHTML = unread.map((n, i) => this.createNotificationCard(n, i)).join('');
+                }
+
+                history.innerHTML = read.slice(0, 5).map((n, i) => this.createNotificationCard(n, i, true)).join('');
+            },
+
+            createNotificationCard(notif, index = 0, isHistory = false) {
+                const icons = { renewal: 'notifications', price_change: 'trending_up', trial_ending: 'schedule', payment_success: 'check_circle', payment_failed: 'error', subscription_added: 'add_circle' };
+                const colors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary' };
+
+                const icon = icons[notif.type] || 'notifications';
+                const color = colors[notif.type] || 'primary';
+
+                return `
+                    <div class="swipe-card" data-id="${notif.id}">
+                        <div class="swipe-bg bg-error-container">
+                            <span class="material-symbols-outlined text-on-error-container">delete</span>
+                        </div>
+                        <div class="swipe-content bg-surface-variant rounded-card p-4 flex items-start gap-4 border border-outline-variant/30 ${isHistory ? 'opacity-60' : ''}">
+                            <div class="w-12 h-12 rounded-lg bg-surface flex items-center justify-center shrink-0">
+                                <span class="material-symbols-outlined text-${color}" style="font-variation-settings: 'FILL' 1;">${icon}</span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex justify-between items-start mb-1">
+                                    <h3 class="text-title text-primary">${notif.title}</h3>
+                                    ${!isHistory ? `<span class="text-label text-on-surface-variant">${this.formatDate(notif.created_at)}</span>` : ''}
+                                </div>
+                                <p class="text-body text-on-surface">${notif.message}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            },
+
+            async markAllRead() {
+                try {
+                    await API.post('/notifications/read-all');
+                    this.renderNotifications();
+                    this.showToast('All notifications marked as read');
+                } catch (error) {
+                    this.showToast('Failed to mark as read');
+                }
+            },
+
+            // --- Scan ---
+            handleDragOver(event) {
+                event.preventDefault();
+                event.currentTarget.classList.add('border-secondary', 'bg-secondary/5');
+            },
+
+            handleDragLeave(event) {
+                event.currentTarget.classList.remove('border-secondary', 'bg-secondary/5');
+            },
+
+            handleDrop(event) {
+                event.preventDefault();
+                event.currentTarget.classList.remove('border-secondary', 'bg-secondary/5');
+                this.simulateScan();
+            },
+
+            handleFileSelect(event) {
+                if (event.target.files.length > 0) this.simulateScan();
+            },
+
+            connectEmail() {
+                this.simulateScan();
+            },
+
+            simulateScan() {
+                const progress = document.getElementById('scan-progress');
+                if (progress) progress.classList.remove('hidden');
+
+                setTimeout(() => {
+                    if (progress) progress.classList.add('hidden');
+                    this.showToast('5 subscriptions found!');
+                    this.goToPage('subscriptions');
+                }, 3000);
+            },
+
+            // --- Settings ---
+            async loadSettings() {
+                if (!AppState.user) return;
+
+                try {
+                    const result = await API.get('/user/settings');
+                    AppState.settings = result.settings || {};
+                } catch (error) {
+                    console.error('Failed to load settings:', error);
+                }
+            },
+
+            toggleSetting(key, value) {
+                AppState.settings[key] = value;
+                API.put('/user/settings', { [key]: value }).catch(() => {});
+            },
+
+            async exportData() {
+                try {
+                    const data = await API.get('/data/export');
+                    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `subscription-detector-backup-${new Date().toISOString().split('T')[0]}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    this.showToast(TRANSLATIONS[AppState.language].data_export + ' successful');
+                } catch (error) {
+                    this.showToast('Export failed');
+                }
+            },
+
+            importData() {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                input.onchange = async (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+
+                    const reader = new FileReader();
+                    reader.onload = async (event) => {
+                        try {
+                            const data = JSON.parse(event.target.result);
+                            await API.post('/data/import', data);
+                            this.showToast(TRANSLATIONS[AppState.language].data_import + ' successful');
+                            this.renderDashboard();
+                        } catch (err) {
+                            this.showToast('Invalid file format');
+                        }
+                    };
+                    reader.readAsText(file);
+                };
+                input.click();
+            },
+
+            backupData() {
+                this.exportData();
+            },
+
+            showPrivacyPolicy() {
+                this.showToast('Privacy Policy - Coming Soon');
+            },
+
+            showTerms() {
+                this.showToast('Terms of Service - Coming Soon');
+            },
+
+            // --- Utilities ---
+            showToast(message, duration = 3000) {
+                const container = document.getElementById('toast-container');
+                if (!container) return;
+
+                const toast = document.createElement('div');
+                toast.className = 'toast';
+                toast.textContent = message;
+                container.appendChild(toast);
+
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    toast.style.transform = 'translateY(-20px)';
+                    setTimeout(() => toast.remove(), 300);
+                }, duration);
+            },
+
+            formatDate(dateStr) {
+                const date = new Date(dateStr);
+                const now = new Date();
+                const diff = Math.floor((now - date) / (1000 * 60 * 60 * 24));
+
+                if (diff === 0) return TRANSLATIONS[AppState.language].just_now;
+                if (diff === 1) return '1 ' + TRANSLATIONS[AppState.language].days_ago;
+                if (diff < 7) return diff + ' ' + TRANSLATIONS[AppState.language].days_ago;
+                if (diff < 30) return Math.floor(diff / 7) + 'w ago';
+                return date.toLocaleDateString(AppState.language === 'tr' ? 'tr-TR' : 'en-US');
+            },
+
+            setCancelReminder(id) {
+                this.showToast(TRANSLATIONS[AppState.language].reminder_set);
+            },
+
+            toggleFilterSheet() {
+                this.showToast('Filter options - Coming Soon');
+            }
+        };
+
+        // ==================== INITIALIZE ====================
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+    </script>
+</body>
+</html>
