@@ -1,0 +1,471 @@
+import sqlite3
+from pathlib import Path
+
+DB_PATH = Path(__file__).parent / "subscriptions.db"
+
+
+class Database:
+    def __init__(self, db_path: Path = None):
+        self.db_path = str(db_path or DB_PATH)
+        self._init_db()
+
+    def _connect(self):
+        conn = sqlite3.connect(self.db_path)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _init_db(self):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                name TEXT DEFAULT '',
+                surname TEXT DEFAULT '',
+                gender TEXT DEFAULT '',
+                age INTEGER DEFAULT 0,
+                avatar_url TEXT DEFAULT '',
+                language TEXT DEFAULT 'tr',
+                theme TEXT DEFAULT 'dark',
+                currency TEXT DEFAULT 'TRY',
+                budget_limit REAL DEFAULT 0,
+                gmail_connected BOOLEAN DEFAULT 0,
+                gmail_email TEXT DEFAULT '',
+                onboarding_done BOOLEAN DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        existing_cols = [row[1] for row in cursor.execute("PRAGMA table_info(users)").fetchall()]
+        for col, definition in [
+            ('surname', 'TEXT DEFAULT ""'),
+            ('gender', 'TEXT DEFAULT ""'),
+            ('age', 'INTEGER DEFAULT 0'),
+            ('gmail_connected', 'BOOLEAN DEFAULT 0'),
+            ('gmail_email', 'TEXT DEFAULT ""'),
+            ('onboarding_done', 'BOOLEAN DEFAULT 0'),
+        ]:
+            if col not in existing_cols:
+                cursor.execute(f'ALTER TABLE users ADD COLUMN {col} {definition}')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS subscriptions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                description TEXT DEFAULT '',
+                amount REAL NOT NULL,
+                currency TEXT DEFAULT 'TRY',
+                frequency TEXT DEFAULT 'monthly',
+                category TEXT DEFAULT 'other',
+                status TEXT DEFAULT 'active',
+                payment_method TEXT DEFAULT 'card',
+                renewal_date DATE,
+                trial_end_date DATE,
+                icon TEXT DEFAULT 'subscriptions',
+                color TEXT DEFAULT '#515e7a',
+                notes TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS price_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                subscription_id INTEGER NOT NULL,
+                old_amount REAL,
+                new_amount REAL NOT NULL,
+                changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                type TEXT NOT NULL,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                subscription_id INTEGER,
+                is_read BOOLEAN DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE SET NULL
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS settings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER UNIQUE NOT NULL,
+                email_notifications BOOLEAN DEFAULT 1,
+                push_notifications BOOLEAN DEFAULT 1,
+                price_alerts BOOLEAN DEFAULT 1,
+                renewal_reminders BOOLEAN DEFAULT 1,
+                budget_alerts BOOLEAN DEFAULT 1,
+                auto_detect BOOLEAN DEFAULT 0,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ''')
+
+        conn.commit()
+        conn.close()
+
+    # -------------------------------------------------------------------------
+    # USER
+    # -------------------------------------------------------------------------
+
+    def create_user(self, email, password_hash, name="", language="tr", theme="dark", currency="TRY"):
+        conn = self._connect()
+        cursor = conn.cursor()
+        try:
+            cursor.execute('''
+                INSERT INTO users (email, password_hash, name, language, theme, currency)
+                VALUES (?, ?, ?, ?, ?, ?)
+            ''', (email, password_hash, name, language, theme, currency))
+            user_id = cursor.lastrowid
+            cursor.execute('INSERT INTO settings (user_id) VALUES (?)', (user_id,))
+            conn.commit()
+            return self.get_user_by_id(user_id)
+        except sqlite3.IntegrityError:
+            return None
+        finally:
+            conn.close()
+
+    def get_user_by_id(self, user_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('SELECT * FROM users WHERE id = ?', (user_id,))
+        row = cursor.fetchone()
+        conn.close()
+        return dict(row) if row else None
+
+    def get_user_by_email(self, email):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('SELECT * FROM users WHERE email = ?', (email,))
+        row = cursor.fetchone()
+        conn.close()
+        return dict(row) if row else None
+
+    def update_user(self, user_id, **kwargs):
+        allowed = {'name', 'surname', 'gender', 'age', 'avatar_url', 'language',
+                   'theme', 'currency', 'budget_limit', 'gmail_connected', 'gmail_email', 'onboarding_done'}
+        updates = {k: v for k, v in kwargs.items() if k in allowed}
+        if not updates:
+            return self.get_user_by_id(user_id)
+
+        set_clause = ', '.join(f'{k} = ?' for k in updates)
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            f'UPDATE users SET {set_clause}, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            [*updates.values(), user_id]
+        )
+        conn.commit()
+        conn.close()
+        return self.get_user_by_id(user_id)
+
+    # -------------------------------------------------------------------------
+    # SUBSCRIPTIONS
+    # -------------------------------------------------------------------------
+
+    def create_subscription(self, user_id, **kwargs):
+        allowed = {'name', 'description', 'amount', 'currency', 'frequency',
+                   'category', 'status', 'payment_method', 'renewal_date',
+                   'trial_end_date', 'icon', 'color', 'notes'}
+        data = {k: v for k, v in kwargs.items() if k in allowed}
+        data['user_id'] = user_id
+
+        columns = ', '.join(data.keys())
+        placeholders = ', '.join('?' for _ in data)
+
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            f'INSERT INTO subscriptions ({columns}) VALUES ({placeholders})',
+            list(data.values())
+        )
+        sub_id = cursor.lastrowid
+        cursor.execute(
+            'INSERT INTO price_history (subscription_id, new_amount) VALUES (?, ?)',
+            (sub_id, data.get('amount', 0))
+        )
+        conn.commit()
+        conn.close()
+        return self.get_subscription_by_id(sub_id)
+
+    def get_subscription_by_id(self, sub_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('SELECT * FROM subscriptions WHERE id = ?', (sub_id,))
+        row = cursor.fetchone()
+        conn.close()
+        return dict(row) if row else None
+
+    def get_user_subscriptions(self, user_id, status=None):
+        conn = self._connect()
+        cursor = conn.cursor()
+        if status:
+            cursor.execute(
+                'SELECT * FROM subscriptions WHERE user_id = ? AND status = ? ORDER BY renewal_date ASC',
+                (user_id, status)
+            )
+        else:
+            cursor.execute(
+                'SELECT * FROM subscriptions WHERE user_id = ? ORDER BY renewal_date ASC',
+                (user_id,)
+            )
+        result = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return result
+
+    def update_subscription(self, sub_id, **kwargs):
+        allowed = {'name', 'description', 'amount', 'currency', 'frequency',
+                   'category', 'status', 'payment_method', 'renewal_date',
+                   'trial_end_date', 'icon', 'color', 'notes'}
+        updates = {k: v for k, v in kwargs.items() if k in allowed}
+        if not updates:
+            return self.get_subscription_by_id(sub_id)
+
+        old_sub = self.get_subscription_by_id(sub_id)
+        if old_sub and 'amount' in updates and updates['amount'] != old_sub['amount']:
+            conn = self._connect()
+            cursor = conn.cursor()
+            cursor.execute(
+                'INSERT INTO price_history (subscription_id, old_amount, new_amount) VALUES (?, ?, ?)',
+                (sub_id, old_sub['amount'], updates['amount'])
+            )
+            conn.commit()
+            conn.close()
+
+        set_clause = ', '.join(f'{k} = ?' for k in updates)
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            f'UPDATE subscriptions SET {set_clause}, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            [*updates.values(), sub_id]
+        )
+        conn.commit()
+        conn.close()
+        return self.get_subscription_by_id(sub_id)
+
+    def delete_subscription(self, sub_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM subscriptions WHERE id = ?', (sub_id,))
+        conn.commit()
+        affected = cursor.rowcount > 0
+        conn.close()
+        return affected
+
+    def get_upcoming_renewals(self, user_id, days=7):
+        conn = self._connect()
+        cursor = conn.cursor()
+        # days is always int, used inside date() — not injectable via ?
+        cursor.execute(f'''
+            SELECT * FROM subscriptions
+            WHERE user_id = ?
+              AND status = 'active'
+              AND renewal_date >= date('now')
+              AND renewal_date <= date('now', '+{int(days)} days')
+            ORDER BY renewal_date ASC
+        ''', (user_id,))
+        result = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return result
+
+    def get_monthly_total(self, user_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT SUM(
+                CASE frequency
+                    WHEN 'monthly' THEN amount
+                    WHEN 'annual'  THEN amount / 12
+                    WHEN 'weekly'  THEN amount * 4.33
+                    WHEN 'daily'   THEN amount * 30
+                    ELSE amount
+                END
+            ) as total
+            FROM subscriptions
+            WHERE user_id = ? AND status = 'active'
+        ''', (user_id,))
+        result = cursor.fetchone()
+        conn.close()
+        return (result[0] if result else 0) or 0
+
+    def get_category_breakdown(self, user_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT
+                category,
+                COUNT(*) as count,
+                SUM(
+                    CASE frequency
+                        WHEN 'monthly' THEN amount
+                        WHEN 'annual'  THEN amount / 12
+                        WHEN 'weekly'  THEN amount * 4.33
+                        ELSE amount
+                    END
+                ) as monthly_total
+            FROM subscriptions
+            WHERE user_id = ? AND status = 'active'
+            GROUP BY category
+            ORDER BY monthly_total DESC
+        ''', (user_id,))
+        result = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return result
+
+    def get_price_history(self, subscription_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            'SELECT * FROM price_history WHERE subscription_id = ? ORDER BY changed_at ASC',
+            (subscription_id,)
+        )
+        result = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return result
+
+    # -------------------------------------------------------------------------
+    # NOTIFICATIONS
+    # -------------------------------------------------------------------------
+
+    def create_notification(self, user_id, type_, title, message, subscription_id=None):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            'INSERT INTO notifications (user_id, type, title, message, subscription_id) VALUES (?, ?, ?, ?, ?)',
+            (user_id, type_, title, message, subscription_id)
+        )
+        conn.commit()
+        conn.close()
+
+    def get_user_notifications(self, user_id, unread_only=False):
+        conn = self._connect()
+        cursor = conn.cursor()
+        if unread_only:
+            cursor.execute(
+                'SELECT * FROM notifications WHERE user_id = ? AND is_read = 0 ORDER BY created_at DESC',
+                (user_id,)
+            )
+        else:
+            cursor.execute(
+                'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 50',
+                (user_id,)
+            )
+        result = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return result
+
+    def mark_notification_read(self, notif_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('UPDATE notifications SET is_read = 1 WHERE id = ?', (notif_id,))
+        conn.commit()
+        affected = cursor.rowcount > 0
+        conn.close()
+        return affected
+
+    def mark_all_notifications_read(self, user_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            'UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0',
+            (user_id,)
+        )
+        conn.commit()
+        affected = cursor.rowcount
+        conn.close()
+        return affected
+
+    def get_unread_count(self, user_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            'SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0',
+            (user_id,)
+        )
+        result = cursor.fetchone()
+        conn.close()
+        return result[0]
+
+    # -------------------------------------------------------------------------
+    # SETTINGS
+    # -------------------------------------------------------------------------
+
+    def get_settings(self, user_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('SELECT * FROM settings WHERE user_id = ?', (user_id,))
+        row = cursor.fetchone()
+        conn.close()
+        return dict(row) if row else {}
+
+    def update_settings(self, user_id, **kwargs):
+        allowed = {'email_notifications', 'push_notifications', 'price_alerts',
+                   'renewal_reminders', 'budget_alerts', 'auto_detect'}
+        updates = {k: v for k, v in kwargs.items() if k in allowed}
+        if not updates:
+            return False
+        set_clause = ', '.join(f'{k} = ?' for k in updates)
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            f'UPDATE settings SET {set_clause} WHERE user_id = ?',
+            [*updates.values(), user_id]
+        )
+        conn.commit()
+        conn.close()
+        return True
+
+    # -------------------------------------------------------------------------
+    # SEED
+    # -------------------------------------------------------------------------
+
+    def seed_demo_data(self, user_id):
+        demo_subs = [
+            {'name': 'Netflix Premium', 'description': '4K Ultra HD streaming', 'amount': 149.90,
+             'currency': 'TRY', 'frequency': 'monthly', 'category': 'entertainment', 'status': 'active',
+             'payment_method': 'card', 'renewal_date': '2026-05-23', 'icon': 'movie', 'color': '#e50914',
+             'notes': 'Family plan shared with 3 people'},
+            {'name': 'Spotify Family', 'description': 'Music streaming for family', 'amount': 59.99,
+             'currency': 'TRY', 'frequency': 'monthly', 'category': 'music', 'status': 'active',
+             'payment_method': 'card', 'renewal_date': '2026-05-15', 'icon': 'music_note', 'color': '#1db954',
+             'notes': '6 accounts included'},
+            {'name': 'Adobe Creative Cloud', 'description': 'All apps plan', 'amount': 899.99,
+             'currency': 'TRY', 'frequency': 'annual', 'category': 'software', 'status': 'active',
+             'payment_method': 'card', 'renewal_date': '2026-08-20', 'icon': 'design_services', 'color': '#ff0000',
+             'notes': 'Photography + Design apps'},
+            {'name': 'iCloud+', 'description': '2TB storage plan', 'amount': 64.99,
+             'currency': 'TRY', 'frequency': 'monthly', 'category': 'cloud', 'status': 'active',
+             'payment_method': 'apple', 'renewal_date': '2026-05-18', 'icon': 'cloud', 'color': '#007aff',
+             'notes': 'Shared with family'},
+            {'name': 'YouTube Premium', 'description': 'Ad-free videos', 'amount': 79.99,
+             'currency': 'TRY', 'frequency': 'monthly', 'category': 'entertainment', 'status': 'active',
+             'payment_method': 'card', 'renewal_date': '2026-05-25', 'icon': 'play_circle', 'color': '#ff0000',
+             'notes': 'Includes YouTube Music'},
+            {'name': 'Notion Pro', 'description': 'Workspace tool', 'amount': 96.00,
+             'currency': 'USD', 'frequency': 'annual', 'category': 'software', 'status': 'active',
+             'payment_method': 'card', 'renewal_date': '2026-11-10', 'icon': 'notes', 'color': '#000000',
+             'notes': 'Personal productivity'},
+        ]
+        for sub in demo_subs:
+            self.create_subscription(user_id, **sub)
+
+        for type_, title, message, sub_id in [
+            ('renewal', 'Netflix', '149 TL will be charged tomorrow', 1),
+            ('price_change', 'YouTube Premium', 'Price increased from 59.99 to 79.99', 5),
+            ('trial_ending', 'Scribd', 'Trial ends in 2 days. 99 TL will be charged if not cancelled.', None),
+        ]:
+            self.create_notification(user_id, type_, title, message, sub_id)

@@ -1,0 +1,1221 @@
+// ==================== API CLIENT ====================
+const API = {
+    baseUrl: window.location.origin,
+    token: localStorage.getItem('auth_token') || '',
+
+    async request(method, endpoint, data = null) {
+        const url = `${this.baseUrl}/api${endpoint}`;
+        const options = {
+            method,
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${this.token}`
+            }
+        };
+        if (data) options.body = JSON.stringify(data);
+
+        try {
+            const response = await fetch(url, options);
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Request failed');
+            return result;
+        } catch (error) {
+            console.error('API Error:', error);
+            throw error;
+        }
+    },
+
+    get(endpoint) { return this.request('GET', endpoint); },
+    post(endpoint, data) { return this.request('POST', endpoint, data); },
+    put(endpoint, data) { return this.request('PUT', endpoint, data); },
+    del(endpoint) { return this.request('DELETE', endpoint); }
+};
+
+// ==================== I18N ====================
+const TRANSLATIONS = {
+    tr: {
+        app_name: "Abonelik Dedektifi", welcome: "Hoş geldin", monthly_spending: "Aylık Harcama",
+        active_subs: "Aktif Abonelik", upcoming: "Yaklaşan", recent_subs: "Son Abonelikler",
+        view_all: "Tümünü Gör", potential_savings: "Potansiyel Tasarruf", review_now: "Şimdi İncele",
+        home: "Ana Sayfa", subs: "Abonelikler", alerts: "Bildirimler", profile: "Profil",
+        settings: "Ayarlar", add_sub: "Abonelik Ekle", cancel_reminder: "İptal Hatırlatıcısı",
+        price_history: "Fiyat Geçmişi", total_spent: "Toplam Harcama", next_payment: "Sonraki Ödeme",
+        monthly: "Aylık", annual: "Yıllık", weekly: "Haftalık", trial: "Deneme", cancelled: "İptal Edildi",
+        scan_email: "E-posta Tara", upload_statement: "Banka Ekstresi Yükle", connect_gmail: "Gmail'e Bağlan",
+        notifications: "Bildirimler", pending: "Bekleyen", this_month: "Bu Ay", history: "Geçmiş",
+        language: "Dil", theme: "Tema", dark: "Koyu", light: "Açık", turkish: "Türkçe", english: "English",
+        save: "Kaydet", cancel: "İptal", delete: "Sil", edit: "Düzenle", name: "İsim", amount: "Tutar",
+        currency: "Para Birimi", category: "Kategori", renewal_date: "Yenileme Tarihi", frequency: "Sıklık",
+        notes: "Notlar", search: "Ara", no_subs: "Henüz abonelik eklenmemiş", days_left: "gün kaldı",
+        price_increased: "Zamlandı", trial_ending: "Deneme bitiyor", payment_success: "Ödeme başarılı",
+        days_ago: "gün önce", just_now: "az önce", spending_trend: "Harcama Trendi",
+        vs_last_month: "geçen aya göre", logout: "Çıkış Yap", account: "Hesap",
+        notifications_settings: "Bildirim Ayarları", data_export: "Veri Dışa Aktar",
+        data_import: "Veri İçe Aktar", about: "Hakkında", version: "Versiyon",
+        privacy_policy: "Gizlilik Politikası", terms: "Kullanım Koşulları", backup: "Yedekle",
+        auto_detect: "Otomatik Tespit", scanning: "Taranıyor...", found: "bulundu",
+        scan_complete: "Tarama tamamlandı", no_results: "Sonuç bulunamadı", drop_file: "Dosyayı buraya bırak",
+        supported_formats: "Desteklenen formatlar: PDF, CSV", analyzing: "Analiz ediliyor...",
+        subscriptions_found: "abonelik bulundu", confirm_delete: "Silmek istediğine emin misin?",
+        subscription_added: "Abonelik eklendi", subscription_updated: "Abonelik güncellendi",
+        subscription_deleted: "Abonelik silindi", error_occurred: "Bir hata oluştu",
+        reminder_set: "Hatırlatıcı ayarlandı", price_alert: "Fiyat Alarmı",
+        budget_limit: "Bütçe Limiti", spending_insights: "Harcama Analizi",
+        category_entertainment: "Eğlence", category_software: "Yazılım", category_music: "Müzik",
+        category_cloud: "Bulut", category_fitness: "Fitness", category_news: "Haber",
+        category_gaming: "Oyun", category_other: "Diğer", status_active: "Aktif",
+        pay_monthly: "Aylık Öde", pay_yearly: "Yıllık Öde", free_trial: "Ücretsiz Deneme",
+        renews_on: "tarihinde yenileniyor", payment_method: "Ödeme Yöntemi",
+        get_started: "Hemen Başla", skip: "Atla",
+        onboarding_title: "Unuttuğun abonelikler cebinde kalsın",
+        onboarding_desc: "Gereksiz harcamaları anında tespit edin ve bütçenizi kontrol altına alın.",
+        secure: "GÜVENLİ", quick_scan: "HIZLI TARAMA",
+        upload_desc: "PDF formatındaki banka dökümlerini analiz etmemiz için buraya yükle.",
+        email_desc: "Gelen kutunuzdaki fatura ve onay e-postalarını otomatik olarak tarayalım.",
+        scan_desc: "Son 12 aylık veriler inceleniyor.", details: "Detaylar", appearance: "Görünüm",
+        data: "Veri", renewal_reminders: "Yenileme Hatırlatıcıları", price_alerts: "Fiyat Uyarıları",
+        budget_alerts: "Bütçe Uyarıları", mark_read: "Okundu İşaretle",
+        delete_desc: "Bu işlem geri alınamaz.", since_start: "Başlangıçtan beri",
+        no_account: "Hesabınız yok mu?", have_account: "Zaten hesabınız var mı?",
+        register: "Kayıt Ol", login: "Giriş Yap",
+        savings_desc: "Kullanmadığınız abonelikler tespit edildi."
+    },
+    en: {
+        app_name: "Subscription Detector", welcome: "Welcome", monthly_spending: "Monthly Spending",
+        active_subs: "Active Subs", upcoming: "Upcoming", recent_subs: "Recent Subs",
+        view_all: "View All", potential_savings: "Potential Savings", review_now: "Review Now",
+        home: "Home", subs: "Subs", alerts: "Alerts", profile: "Profile", settings: "Settings",
+        add_sub: "Add Subscription", cancel_reminder: "Cancel Reminder", price_history: "Price History",
+        total_spent: "Total Spent", next_payment: "Next Payment", monthly: "Monthly", annual: "Annual",
+        weekly: "Weekly", trial: "Trial", cancelled: "Cancelled", scan_email: "Scan Email",
+        upload_statement: "Upload Statement", connect_gmail: "Connect Gmail",
+        notifications: "Notifications", pending: "Pending", this_month: "This Month", history: "History",
+        language: "Language", theme: "Theme", dark: "Dark", light: "Light", turkish: "Turkish",
+        english: "English", save: "Save", cancel: "Cancel", delete: "Delete", edit: "Edit",
+        name: "Name", amount: "Amount", currency: "Currency", category: "Category",
+        renewal_date: "Renewal Date", frequency: "Frequency", notes: "Notes", search: "Search",
+        no_subs: "No subscriptions yet", days_left: "days left", price_increased: "Price Increased",
+        trial_ending: "Trial Ending", payment_success: "Payment Successful", days_ago: "days ago",
+        just_now: "just now", spending_trend: "Spending Trend", vs_last_month: "vs last month",
+        logout: "Logout", account: "Account", notifications_settings: "Notification Settings",
+        data_export: "Export Data", data_import: "Import Data", about: "About", version: "Version",
+        privacy_policy: "Privacy Policy", terms: "Terms of Service", backup: "Backup",
+        auto_detect: "Auto Detect", scanning: "Scanning...", found: "found",
+        scan_complete: "Scan Complete", no_results: "No results found", drop_file: "Drop file here",
+        supported_formats: "Supported formats: PDF, CSV", analyzing: "Analyzing...",
+        subscriptions_found: "subscriptions found", confirm_delete: "Are you sure you want to delete?",
+        subscription_added: "Subscription added", subscription_updated: "Subscription updated",
+        subscription_deleted: "Subscription deleted", error_occurred: "An error occurred",
+        reminder_set: "Reminder set", price_alert: "Price Alert", budget_limit: "Budget Limit",
+        spending_insights: "Spending Insights", category_entertainment: "Entertainment",
+        category_software: "Software", category_music: "Music", category_cloud: "Cloud",
+        category_fitness: "Fitness", category_news: "News", category_gaming: "Gaming",
+        category_other: "Other", status_active: "Active", pay_monthly: "Pay Monthly",
+        pay_yearly: "Pay Yearly", free_trial: "Free Trial", renews_on: "renews on",
+        payment_method: "Payment Method", get_started: "Get Started", skip: "Skip",
+        onboarding_title: "Track Every Subscription",
+        onboarding_desc: "Never miss a payment or overpay again. Smart tracking for all your recurring expenses.",
+        secure: "SECURE", quick_scan: "QUICK SCAN",
+        upload_desc: "Upload your bank statement in PDF format for analysis.",
+        email_desc: "Automatically scan your inbox for subscription emails.",
+        scan_desc: "Analyzing last 12 months of data.", details: "Details", appearance: "Appearance",
+        data: "Data", renewal_reminders: "Renewal Reminders", price_alerts: "Price Alerts",
+        budget_alerts: "Budget Alerts", mark_read: "Mark Read",
+        delete_desc: "This action cannot be undone.", since_start: "Since start",
+        no_account: "Don't have an account?", have_account: "Already have an account?",
+        register: "Register", login: "Login",
+        savings_desc: "We noticed subscriptions you haven't used."
+    }
+};
+
+// ==================== APP STATE ====================
+const AppState = {
+    currentPage: 'onboarding',
+    pageHistory: [],
+    language: localStorage.getItem('lang') || 'tr',
+    theme: localStorage.getItem('theme') || 'dark',
+    user: null,
+    subscriptions: [],
+    notifications: [],
+    settings: {},
+    currentSubscription: null,
+    deleteTarget: null,
+    filterCategory: 'all',
+    filterStatuses: ['active'],
+    filterFreqs: ['monthly', 'annual'],
+    filterSort: 'renewal_date',
+    filterMaxAmount: 2000,
+    searchQuery: '',
+    isLoading: false,
+    onbSlide: 0,
+    tourStep: 0,
+};
+
+// ==================== APP CONTROLLER ====================
+const app = {
+    // --- Initialization ---
+    async init() {
+        this.applyTheme();
+        this.applyLanguage();
+        this._updateQuickIcons();
+        this.setupEventListeners();
+
+        // Check authentication
+        const token = localStorage.getItem('auth_token');
+        if (token) {
+            API.token = token;
+            try {
+                const result = await API.get('/auth/me');
+                AppState.user = result.user;
+                this.updateUserUI();
+                this.goToPage('dashboard', true);
+            } catch (error) {
+                localStorage.removeItem('auth_token');
+                this.goToPage('login', true);
+            }
+        } else {
+            if (localStorage.getItem('onboarding_complete')) {
+                this.goToPage('login', true);
+            }
+        }
+    },
+
+    setupEventListeners() {
+        const searchInput = document.getElementById('sub-search');
+        if (searchInput) {
+            searchInput.addEventListener('input', (e) => {
+                AppState.searchQuery = e.target.value.toLowerCase();
+                this.renderSubscriptionsList();
+            });
+        }
+
+        document.querySelectorAll('#category-filters button').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#category-filters button').forEach(b => {
+                    b.classList.remove('bg-secondary', 'text-on-secondary');
+                    b.classList.add('bg-surface-variant', 'text-primary');
+                });
+                btn.classList.remove('bg-surface-variant', 'text-primary');
+                btn.classList.add('bg-secondary', 'text-on-secondary');
+                AppState.filterCategory = btn.dataset.category;
+                this.renderSubscriptionsList();
+            });
+        });
+    },
+
+    // --- Authentication ---
+    async login(event) {
+        event.preventDefault();
+        const email = document.getElementById('login-email').value;
+        const password = document.getElementById('login-password').value;
+
+        try {
+            const result = await API.post('/auth/login', { email, password });
+            localStorage.setItem('auth_token', result.token);
+            API.token = result.token;
+            AppState.user = result.user;
+            this.updateUserUI();
+            this.showToast('Login successful');
+            this.goToPage('dashboard', true);
+        } catch (error) {
+            this.showToast(error.message || 'Login failed');
+        }
+    },
+
+    async register(event) {
+        event.preventDefault();
+        const data = {
+            name: document.getElementById('reg-name').value,
+            email: document.getElementById('reg-email').value,
+            password: document.getElementById('reg-password').value,
+            language: document.getElementById('reg-language').value,
+            theme: document.getElementById('reg-theme').value
+        };
+
+        try {
+            const result = await API.post('/auth/register', data);
+            localStorage.setItem('auth_token', result.token);
+            API.token = result.token;
+            AppState.user = result.user;
+            this.changeLanguage(result.user.language);
+            this.changeTheme(result.user.theme);
+            this.updateUserUI();
+            this.showToast('Account created!');
+            this.goToPage('dashboard', true);
+        } catch (error) {
+            this.showToast(error.message || 'Registration failed');
+        }
+    },
+
+    async logout() {
+        try {
+            await API.post('/auth/logout');
+        } catch (e) {}
+        localStorage.removeItem('auth_token');
+        localStorage.removeItem('onboarding_complete');
+        AppState.user = null;
+        AppState.subscriptions = [];
+        AppState.notifications = [];
+        location.reload();
+    },
+
+    updateUserUI() {
+        if (!AppState.user) return;
+        const name = AppState.user.name || 'User';
+        const email = AppState.user.email || '';
+        const avatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=515e7a&color=fff`;
+
+        const avatarImg = document.getElementById('user-avatar');
+        if (avatarImg) avatarImg.src = avatar;
+
+        const settingsAvatar = document.getElementById('settings-avatar');
+        if (settingsAvatar) settingsAvatar.src = avatar;
+
+        const settingsName = document.getElementById('settings-name');
+        if (settingsName) settingsName.textContent = name;
+
+        const settingsEmail = document.getElementById('settings-email');
+        if (settingsEmail) settingsEmail.textContent = email;
+    },
+
+    // --- Navigation ---
+    goToPage(page, replace = false) {
+        if (!replace) AppState.pageHistory.push(AppState.currentPage);
+
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        const targetPage = document.getElementById(`page-${page}`);
+        if (targetPage) {
+            targetPage.classList.add('active');
+            AppState.currentPage = page;
+        }
+
+        this.updateNavVisibility();
+        this.updateNavActiveState(page);
+
+        if (page === 'dashboard') {
+            this.renderDashboard();
+            if (!localStorage.getItem('tour_done')) {
+                setTimeout(() => this.startTour(), 800);
+            }
+        }
+        if (page === 'subscriptions') this.renderSubscriptionsList();
+        if (page === 'alerts') this.renderNotifications();
+        if (page === 'details' && AppState.currentSubscription) this.renderDetails();
+        if (page === 'settings') this.loadSettings();
+        if (page === 'login' || page === 'register') this._updateQuickIcons();
+
+        window.scrollTo(0, 0);
+    },
+
+    goBack() {
+        const prev = AppState.pageHistory.pop();
+        if (prev) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            const target = document.getElementById(`page-${prev}`);
+            if (target) {
+                target.classList.add('active');
+                AppState.currentPage = prev;
+            }
+            this.updateNavVisibility();
+            this.updateNavActiveState(prev);
+        } else {
+            this.goToPage('dashboard', true);
+        }
+    },
+
+    completeOnboarding() {
+        localStorage.setItem('onboarding_complete', 'true');
+        this.goToPage('login', true);
+    },
+
+    skipOnboarding() {
+        localStorage.setItem('onboarding_complete', 'true');
+        this.goToPage('login', true);
+    },
+
+    onbNext() {
+        const total = 3;
+        if (AppState.onbSlide < total - 1) {
+            this._onbGoTo(AppState.onbSlide + 1);
+        } else {
+            this.completeOnboarding();
+        }
+    },
+
+    onbPrev() {
+        if (AppState.onbSlide > 0) this._onbGoTo(AppState.onbSlide - 1);
+    },
+
+    _onbGoTo(idx) {
+        const slides = document.querySelectorAll('.onb-slide');
+        const dots = document.querySelectorAll('.onb-dot');
+        slides.forEach((s, i) => {
+            if (i === idx) {
+                s.classList.remove('translate-x-full', 'opacity-0', '-translate-x-full');
+            } else if (i < idx) {
+                s.classList.remove('translate-x-full', 'opacity-0');
+                s.classList.add('-translate-x-full', 'opacity-0');
+            } else {
+                s.classList.remove('-translate-x-full', 'opacity-0');
+                s.classList.add('translate-x-full', 'opacity-0');
+            }
+        });
+        dots.forEach((d, i) => {
+            d.className = i === idx
+                ? 'w-6 h-2 rounded-full bg-secondary onb-dot'
+                : 'w-2 h-2 rounded-full bg-outline-variant onb-dot';
+        });
+        const prevBtn = document.getElementById('onb-prev');
+        const nextBtn = document.getElementById('onb-next');
+        if (prevBtn) {
+            prevBtn.classList.toggle('opacity-0', idx === 0);
+            prevBtn.classList.toggle('pointer-events-none', idx === 0);
+        }
+        if (nextBtn) {
+            const isLast = idx === 2;
+            nextBtn.textContent = isLast
+                ? (AppState.language === 'tr' ? 'Hemen Başla' : 'Get Started')
+                : (AppState.language === 'tr' ? 'Sonraki' : 'Next');
+        }
+        AppState.onbSlide = idx;
+    },
+
+    updateNavVisibility() {
+        const nav = document.getElementById('bottom-nav');
+        const fab = document.getElementById('fab');
+        const hideNavOn = ['onboarding', 'login', 'register', 'add', 'details', 'scan'];
+        const showFabOn = ['subscriptions'];
+
+        if (hideNavOn.includes(AppState.currentPage)) {
+            nav.classList.add('hidden');
+            fab.classList.add('hidden');
+        } else {
+            nav.classList.remove('hidden');
+            if (showFabOn.includes(AppState.currentPage)) {
+                fab.classList.remove('hidden');
+            } else {
+                fab.classList.add('hidden');
+            }
+        }
+    },
+
+    updateNavActiveState(page) {
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            const icon = btn.querySelector('.material-symbols-outlined');
+            const text = btn.querySelector('.text-micro');
+
+            if (btn.dataset.page === page) {
+                icon.classList.add('text-secondary');
+                icon.classList.remove('text-on-surface-variant');
+                icon.style.fontVariationSettings = "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24";
+                text.classList.add('text-secondary');
+                text.classList.remove('text-on-surface-variant');
+            } else {
+                icon.classList.remove('text-secondary');
+                icon.classList.add('text-on-surface-variant');
+                icon.style.fontVariationSettings = "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24";
+                text.classList.remove('text-secondary');
+                text.classList.add('text-on-surface-variant');
+            }
+        });
+    },
+
+    // --- Theme & Language ---
+    applyTheme() {
+        const html = document.documentElement;
+        if (AppState.theme === 'dark') {
+            html.classList.add('dark');
+            html.classList.remove('light');
+        } else {
+            html.classList.remove('dark');
+            html.classList.add('light');
+        }
+
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.content = AppState.theme === 'dark' ? '#1A1D23' : '#fbf8fb';
+
+        const themeSelect = document.getElementById('settings-theme');
+        if (themeSelect) themeSelect.value = AppState.theme;
+        const regTheme = document.getElementById('reg-theme');
+        if (regTheme) regTheme.value = AppState.theme;
+        this._updateQuickIcons && this._updateQuickIcons();
+    },
+
+    async changeTheme(theme) {
+        AppState.theme = theme;
+        localStorage.setItem('theme', theme);
+        this.applyTheme();
+
+        if (AppState.user) {
+            try {
+                await API.put('/user', { theme });
+            } catch (e) {}
+        }
+
+        this.showToast(TRANSLATIONS[AppState.language].theme + ': ' + TRANSLATIONS[AppState.language][theme]);
+    },
+
+    applyLanguage() {
+        const html = document.documentElement;
+        html.lang = AppState.language;
+
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.dataset.i18n;
+            if (TRANSLATIONS[AppState.language][key]) {
+                el.textContent = TRANSLATIONS[AppState.language][key];
+            }
+        });
+
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+            const key = el.dataset.i18nPlaceholder;
+            if (TRANSLATIONS[AppState.language][key]) {
+                el.placeholder = TRANSLATIONS[AppState.language][key];
+            }
+        });
+
+        const langSelect = document.getElementById('settings-language');
+        if (langSelect) langSelect.value = AppState.language;
+        const regLang = document.getElementById('reg-language');
+        if (regLang) regLang.value = AppState.language;
+    },
+
+    async changeLanguage(lang) {
+        AppState.language = lang;
+        localStorage.setItem('lang', lang);
+        this.applyLanguage();
+
+        if (AppState.user) {
+            try {
+                await API.put('/user', { language: lang });
+            } catch (e) {}
+        }
+
+        this.showToast(TRANSLATIONS[lang].language + ': ' + TRANSLATIONS[lang][lang === 'tr' ? 'turkish' : 'english']);
+    },
+
+    // --- Dashboard ---
+    async renderDashboard() {
+        try {
+            const [statsResult, subsResult] = await Promise.all([
+                API.get('/subscriptions/stats'),
+                API.get('/subscriptions')
+            ]);
+
+            AppState.subscriptions = subsResult.subscriptions || [];
+
+            const monthlyTotal = statsResult.monthly_total || 0;
+            const totalEl = document.getElementById('dashboard-total');
+            if (totalEl) {
+                totalEl.textContent = AppState.language === 'tr'
+                    ? `₺${monthlyTotal.toFixed(2)}`
+                    : `$${monthlyTotal.toFixed(2)}`;
+            }
+
+            const activeCountEl = document.getElementById('dashboard-active-count');
+            if (activeCountEl) activeCountEl.textContent = statsResult.active_count || 0;
+
+            const upcomingEl = document.getElementById('dashboard-upcoming-count');
+            if (upcomingEl) upcomingEl.textContent = statsResult.upcoming_renewals || 0;
+
+            const recentList = document.getElementById('dashboard-recent-list');
+            if (recentList) {
+                const recent = AppState.subscriptions.slice(0, 3);
+                recentList.innerHTML = recent.map((sub, i) => this.createSubscriptionCard(sub, i)).join('');
+            }
+        } catch (error) {
+            console.error('Dashboard error:', error);
+        }
+    },
+
+    createSubscriptionCard(sub, index = 0) {
+        const isAnnual = sub.frequency === 'annual';
+        const freqLabel = TRANSLATIONS[AppState.language][sub.frequency] || sub.frequency;
+        const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
+        const symbol = sub.currency === 'USD' ? '$' : '₺';
+
+        return `
+            <div class="bg-surface-variant p-4 rounded-card flex items-center gap-4 touch-feedback animate-fade-in"
+                 style="animation-delay: ${index * 0.05}s"
+                 onclick="app.viewSubscription(${sub.id})">
+                <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style="background: ${sub.color}20">
+                    <span class="material-symbols-outlined" style="color: ${sub.color}; font-variation-settings: 'FILL' 1;">${sub.icon}</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <h4 class="text-title text-primary truncate">${sub.name}</h4>
+                    <p class="text-small text-on-surface-variant/60">
+                        ${TRANSLATIONS[AppState.language].renews_on} ${sub.renewal_date}
+                    </p>
+                </div>
+                <div class="text-right shrink-0">
+                    <p class="text-title text-primary">${symbol}${amount.toFixed(2)}</p>
+                    <span class="inline-block px-2 py-0.5 rounded-chip bg-secondary/10 text-secondary text-micro uppercase">
+                        ${isAnnual ? TRANSLATIONS[AppState.language].annual : TRANSLATIONS[AppState.language].monthly}
+                    </span>
+                </div>
+            </div>
+        `;
+    },
+
+    // --- Subscriptions List ---
+    async renderSubscriptionsList() {
+        const list = document.getElementById('subscriptions-list');
+        if (!list) return;
+
+        try {
+            const result = await API.get('/subscriptions');
+            AppState.subscriptions = result.subscriptions || [];
+        } catch (error) {
+            console.error('Failed to load subscriptions:', error);
+        }
+
+        let filtered = AppState.subscriptions.filter(s =>
+            AppState.filterStatuses.length === 0 || AppState.filterStatuses.includes(s.status)
+        );
+
+        if (AppState.filterCategory !== 'all') {
+            filtered = filtered.filter(s => s.category === AppState.filterCategory);
+        }
+
+        if (AppState.filterFreqs && AppState.filterFreqs.length > 0) {
+            filtered = filtered.filter(s => AppState.filterFreqs.includes(s.frequency));
+        }
+
+        if (AppState.filterMaxAmount && AppState.filterMaxAmount < Infinity) {
+            filtered = filtered.filter(s => s.amount <= AppState.filterMaxAmount);
+        }
+
+        if (AppState.searchQuery) {
+            filtered = filtered.filter(s =>
+                s.name.toLowerCase().includes(AppState.searchQuery) ||
+                (s.description && s.description.toLowerCase().includes(AppState.searchQuery))
+            );
+        }
+
+        if (AppState.filterSort === 'amount_desc') filtered.sort((a, b) => b.amount - a.amount);
+        else if (AppState.filterSort === 'amount_asc') filtered.sort((a, b) => a.amount - b.amount);
+        else if (AppState.filterSort === 'name_asc') filtered.sort((a, b) => a.name.localeCompare(b.name));
+        else filtered.sort((a, b) => (a.renewal_date || '').localeCompare(b.renewal_date || ''));
+
+        if (filtered.length === 0) {
+            list.innerHTML = `
+                <div class="text-center py-12">
+                    <span class="material-symbols-outlined text-6xl text-outline-variant mb-4">inbox</span>
+                    <p class="text-body text-on-surface-variant">${TRANSLATIONS[AppState.language].no_subs}</p>
+                </div>
+            `;
+            return;
+        }
+
+        list.innerHTML = filtered.map((sub, i) => this.createSubscriptionCard(sub, i)).join('');
+    },
+
+    // --- Subscription Details ---
+    viewSubscription(id) {
+        const sub = AppState.subscriptions.find(s => s.id === id);
+        if (!sub) return;
+
+        AppState.currentSubscription = sub;
+        this.goToPage('details');
+    },
+
+    renderDetails() {
+        const sub = AppState.currentSubscription;
+        if (!sub) return;
+
+        const container = document.getElementById('details-content');
+        if (!container) return;
+
+        const symbol = sub.currency === 'USD' ? '$' : '₺';
+        const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
+        const totalSpent = amount * (sub.frequency === 'annual' ? 1 : 12);
+
+        container.innerHTML = `
+            <section class="flex flex-col items-center text-center">
+                <div class="w-20 h-20 rounded-full flex items-center justify-center mb-4" style="background: ${sub.color}20">
+                    <span class="material-symbols-outlined text-4xl" style="color: ${sub.color}; font-variation-settings: 'FILL' 1;">${sub.icon}</span>
+                </div>
+                <h2 class="text-display text-primary mb-1">${sub.name}</h2>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-[28px] leading-none font-bold text-primary">${symbol}${amount.toFixed(2)}</span>
+                    <span class="text-label text-on-surface-variant">/ ${TRANSLATIONS[AppState.language][sub.frequency]}</span>
+                </div>
+                <p class="text-body text-on-surface-variant mt-2">
+                    ${TRANSLATIONS[AppState.language].next_payment}: <span class="text-title text-primary">${sub.renewal_date}</span>
+                </p>
+            </section>
+
+            <section class="bg-surface-variant rounded-card p-5 shadow-card">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-title text-primary">${TRANSLATIONS[AppState.language].spending_trend}</h3>
+                    <span class="text-label text-secondary bg-secondary/10 px-2 py-1 rounded-chip">12 MONTHS</span>
+                </div>
+                <div class="relative h-32 w-full">
+                    <div class="absolute inset-0 bezier-graph bg-gradient-to-t from-primary/5 to-primary/20 rounded-lg"></div>
+                    <svg class="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
+                        <path d="M0 80 Q 5 75, 10 75 T 20 78 T 30 60 T 40 62 T 50 45 T 60 48 T 70 30 T 80 32 T 90 10 T 100 12"
+                              fill="none" stroke="var(--primary)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+                        <circle cx="30" cy="60" r="3" fill="var(--secondary)"/>
+                        <circle cx="70" cy="30" r="3" fill="var(--secondary)"/>
+                        <circle cx="90" cy="10" r="3" fill="var(--secondary)"/>
+                    </svg>
+                </div>
+                <div class="flex justify-between mt-4">
+                    <span class="text-micro text-on-surface-variant">MAY '25</span>
+                    <span class="text-micro text-on-surface-variant">NOV '25</span>
+                    <span class="text-micro text-on-surface-variant">APR '26</span>
+                </div>
+            </section>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-surface-variant rounded-card p-4 shadow-card">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="material-symbols-outlined text-secondary text-sm">trending_up</span>
+                        <span class="text-label text-on-surface-variant">${TRANSLATIONS[AppState.language].price_history}</span>
+                    </div>
+                    <div>
+                        <span class="text-headline text-primary">3x</span>
+                        <span class="text-small text-on-surface-variant block">${TRANSLATIONS[AppState.language].price_increased}</span>
+                    </div>
+                </div>
+                <div class="bg-surface-variant rounded-card p-4 shadow-card">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="material-symbols-outlined text-primary text-sm">payments</span>
+                        <span class="text-label text-on-surface-variant">${TRANSLATIONS[AppState.language].total_spent}</span>
+                    </div>
+                    <div>
+                        <span class="text-headline text-primary">${symbol}${totalSpent.toFixed(0)}</span>
+                        <span class="text-small text-on-surface-variant block">${TRANSLATIONS[AppState.language].since_start}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <button onclick="app.setCancelReminder(${sub.id})" class="w-full py-4 rounded-button border-2 border-secondary text-secondary font-headline hover:bg-secondary hover:text-on-secondary transition-all touch-feedback">
+                    ${TRANSLATIONS[AppState.language].cancel_reminder}
+                </button>
+                <button onclick="app.showDeleteModal(${sub.id})" class="w-full py-3 rounded-button border border-error text-error font-title hover:bg-error hover:text-on-error transition-all touch-feedback">
+                    ${TRANSLATIONS[AppState.language].delete}
+                </button>
+            </div>
+        `;
+    },
+
+    editCurrentSubscription() {
+        if (!AppState.currentSubscription) return;
+        const sub = AppState.currentSubscription;
+
+        document.getElementById('sub-id').value = sub.id;
+        document.getElementById('sub-name').value = sub.name;
+        document.getElementById('sub-amount').value = sub.amount;
+        document.getElementById('sub-currency').value = sub.currency;
+        document.getElementById('sub-category').value = sub.category;
+        document.getElementById('sub-renewal-date').value = sub.renewal_date;
+        document.getElementById('sub-payment').value = sub.payment_method;
+        document.getElementById('sub-notes').value = sub.notes || '';
+
+        document.querySelectorAll('.freq-btn').forEach(btn => {
+            if (btn.dataset.freq === sub.frequency) {
+                btn.classList.add('bg-secondary', 'text-on-secondary', 'border-secondary');
+                btn.classList.remove('border-outline-variant', 'text-primary');
+            } else {
+                btn.classList.remove('bg-secondary', 'text-on-secondary', 'border-secondary');
+                btn.classList.add('border-outline-variant', 'text-primary');
+            }
+        });
+        document.getElementById('sub-frequency').value = sub.frequency;
+
+        document.getElementById('add-page-title').textContent = TRANSLATIONS[AppState.language].edit;
+        this.goToPage('add');
+    },
+
+    // --- Add/Edit ---
+    selectFrequency(btn) {
+        document.querySelectorAll('.freq-btn').forEach(b => {
+            b.classList.remove('bg-secondary', 'text-on-secondary', 'border-secondary');
+            b.classList.add('border-outline-variant', 'text-primary');
+        });
+        btn.classList.add('bg-secondary', 'text-on-secondary', 'border-secondary');
+        btn.classList.remove('border-outline-variant', 'text-primary');
+        document.getElementById('sub-frequency').value = btn.dataset.freq;
+    },
+
+    async saveSubscription(event) {
+        event.preventDefault();
+
+        const id = document.getElementById('sub-id').value;
+        const sub = {
+            name: document.getElementById('sub-name').value,
+            amount: parseFloat(document.getElementById('sub-amount').value),
+            currency: document.getElementById('sub-currency').value,
+            category: document.getElementById('sub-category').value,
+            frequency: document.getElementById('sub-frequency').value,
+            renewal_date: document.getElementById('sub-renewal-date').value,
+            payment_method: document.getElementById('sub-payment').value,
+            notes: document.getElementById('sub-notes').value,
+            icon: this.getIconForCategory(document.getElementById('sub-category').value),
+            color: this.getColorForCategory(document.getElementById('sub-category').value),
+        };
+
+        try {
+            if (id) {
+                await API.put(`/subscriptions/${id}`, sub);
+                this.showToast(TRANSLATIONS[AppState.language].subscription_updated);
+            } else {
+                await API.post('/subscriptions', sub);
+                this.showToast(TRANSLATIONS[AppState.language].subscription_added);
+            }
+
+            this.resetForm();
+            this.goToPage('subscriptions');
+        } catch (error) {
+            this.showToast(error.message || TRANSLATIONS[AppState.language].error_occurred);
+        }
+    },
+
+    resetForm() {
+        document.getElementById('subscription-form').reset();
+        document.getElementById('sub-id').value = '';
+        document.getElementById('add-page-title').textContent = TRANSLATIONS[AppState.language].add_sub;
+        document.querySelectorAll('.freq-btn').forEach(b => {
+            b.classList.remove('bg-secondary', 'text-on-secondary', 'border-secondary');
+            b.classList.add('border-outline-variant', 'text-primary');
+        });
+        const monthlyBtn = document.querySelector('[data-freq="monthly"]');
+        if (monthlyBtn) monthlyBtn.classList.add('bg-secondary', 'text-on-secondary', 'border-secondary');
+        document.getElementById('sub-frequency').value = 'monthly';
+    },
+
+    getIconForCategory(cat) {
+        const icons = { entertainment: 'movie', software: 'code', music: 'music_note', cloud: 'cloud', fitness: 'fitness_center', news: 'newspaper', gaming: 'sports_esports', other: 'subscriptions' };
+        return icons[cat] || 'subscriptions';
+    },
+
+    getColorForCategory(cat) {
+        const colors = { entertainment: '#e50914', software: '#6366f1', music: '#1db954', cloud: '#007aff', fitness: '#f97316', news: '#eab308', gaming: '#8b5cf6', other: '#6b7280' };
+        return colors[cat] || '#6b7280';
+    },
+
+    // --- Delete ---
+    showDeleteModal(id) {
+        AppState.deleteTarget = id;
+        document.getElementById('delete-modal').classList.add('active');
+        document.body.style.overflow = 'hidden';
+    },
+
+    closeDeleteModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        document.getElementById('delete-modal').classList.remove('active');
+        document.body.style.overflow = '';
+        AppState.deleteTarget = null;
+    },
+
+    async confirmDelete() {
+        if (!AppState.deleteTarget) return;
+
+        try {
+            await API.del(`/subscriptions/${AppState.deleteTarget}`);
+            this.showToast(TRANSLATIONS[AppState.language].subscription_deleted);
+        } catch (error) {
+            this.showToast(error.message || 'Delete failed');
+        }
+
+        this.closeDeleteModal();
+        this.goToPage('subscriptions');
+    },
+
+    // --- Notifications ---
+    async renderNotifications() {
+        const list = document.getElementById('notifications-list');
+        const history = document.getElementById('notifications-history');
+        if (!list || !history) return;
+
+        try {
+            const result = await API.get('/notifications');
+            AppState.notifications = result.notifications || [];
+        } catch (error) {
+            console.error('Failed to load notifications:', error);
+        }
+
+        const unread = AppState.notifications.filter(n => !n.is_read);
+        const read = AppState.notifications.filter(n => n.is_read);
+
+        const pendingEl = document.getElementById('alerts-pending');
+        if (pendingEl) pendingEl.textContent = unread.length;
+
+        const badge = document.getElementById('nav-badge');
+        if (badge) {
+            if (unread.length > 0) {
+                badge.textContent = unread.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        const monthTotal = AppState.subscriptions
+            .filter(s => s.status === 'active')
+            .reduce((sum, s) => {
+                const amount = s.currency === 'USD' ? s.amount * 32 : s.amount;
+                return sum + (s.frequency === 'annual' ? amount / 12 : amount);
+            }, 0);
+
+        const monthTotalEl = document.getElementById('alerts-month-total');
+        if (monthTotalEl) {
+            monthTotalEl.textContent = AppState.language === 'tr' ? `₺${monthTotal.toFixed(0)}` : `$${monthTotal.toFixed(0)}`;
+        }
+
+        if (unread.length === 0) {
+            list.innerHTML = `
+                <div class="text-center py-8">
+                    <span class="material-symbols-outlined text-4xl text-outline-variant mb-2">notifications_off</span>
+                    <p class="text-body text-on-surface-variant">${TRANSLATIONS[AppState.language].no_results}</p>
+                </div>
+            `;
+        } else {
+            list.innerHTML = unread.map((n, i) => this.createNotificationCard(n, i)).join('');
+        }
+
+        history.innerHTML = read.slice(0, 5).map((n, i) => this.createNotificationCard(n, i, true)).join('');
+    },
+
+    createNotificationCard(notif, index = 0, isHistory = false) {
+        const icons = { renewal: 'notifications', price_change: 'trending_up', trial_ending: 'schedule', payment_success: 'check_circle', payment_failed: 'error', subscription_added: 'add_circle' };
+        const colors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary' };
+
+        const icon = icons[notif.type] || 'notifications';
+        const color = colors[notif.type] || 'primary';
+
+        return `
+            <div class="swipe-card" data-id="${notif.id}">
+                <div class="swipe-bg bg-error-container">
+                    <span class="material-symbols-outlined text-on-error-container">delete</span>
+                </div>
+                <div class="swipe-content bg-surface-variant rounded-card p-4 flex items-start gap-4 border border-outline-variant/30 ${isHistory ? 'opacity-60' : ''}">
+                    <div class="w-12 h-12 rounded-lg bg-surface flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-${color}" style="font-variation-settings: 'FILL' 1;">${icon}</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex justify-between items-start mb-1">
+                            <h3 class="text-title text-primary">${notif.title}</h3>
+                            ${!isHistory ? `<span class="text-label text-on-surface-variant">${this.formatDate(notif.created_at)}</span>` : ''}
+                        </div>
+                        <p class="text-body text-on-surface">${notif.message}</p>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    async markAllRead() {
+        try {
+            await API.post('/notifications/read-all');
+            this.renderNotifications();
+            this.showToast('All notifications marked as read');
+        } catch (error) {
+            this.showToast('Failed to mark as read');
+        }
+    },
+
+    // --- Scan ---
+    handleDragOver(event) {
+        event.preventDefault();
+        event.currentTarget.classList.add('border-secondary', 'bg-secondary/5');
+    },
+
+    handleDragLeave(event) {
+        event.currentTarget.classList.remove('border-secondary', 'bg-secondary/5');
+    },
+
+    handleDrop(event) {
+        event.preventDefault();
+        event.currentTarget.classList.remove('border-secondary', 'bg-secondary/5');
+        this.simulateScan();
+    },
+
+    handleFileSelect(event) {
+        if (event.target.files.length > 0) this.simulateScan();
+    },
+
+    connectEmail() {
+        this.simulateScan();
+    },
+
+    simulateScan() {
+        const progress = document.getElementById('scan-progress');
+        if (progress) progress.classList.remove('hidden');
+
+        setTimeout(() => {
+            if (progress) progress.classList.add('hidden');
+            this.showToast('5 subscriptions found!');
+            this.goToPage('subscriptions');
+        }, 3000);
+    },
+
+    // --- Settings ---
+    async loadSettings() {
+        if (!AppState.user) return;
+
+        try {
+            const result = await API.get('/user/settings');
+            AppState.settings = result.settings || {};
+        } catch (error) {
+            console.error('Failed to load settings:', error);
+        }
+    },
+
+    toggleSetting(key, value) {
+        AppState.settings[key] = value;
+        API.put('/user/settings', { [key]: value }).catch(() => {});
+    },
+
+    async exportData() {
+        try {
+            const data = await API.get('/data/export');
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `subscription-detector-backup-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            this.showToast(TRANSLATIONS[AppState.language].data_export + ' successful');
+        } catch (error) {
+            this.showToast('Export failed');
+        }
+    },
+
+    importData() {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json,application/json';
+        input.onchange = async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (!file.name.endsWith('.json') && file.type !== 'application/json') {
+                this.showToast(AppState.language === 'tr' ? 'Yalnızca JSON dosyası kabul edilir' : 'Only JSON files are accepted');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    await API.post('/data/import', data);
+                    this.showToast(AppState.language === 'tr' ? 'Veri başarıyla içe aktarıldı' : 'Data imported successfully');
+                    this.renderDashboard();
+                } catch (err) {
+                    this.showToast(AppState.language === 'tr' ? 'Geçersiz JSON formatı' : 'Invalid JSON format');
+                }
+            };
+            reader.readAsText(file);
+        };
+        input.click();
+    },
+
+    backupData() {
+        this.exportData();
+    },
+
+    showPrivacyPolicy() {
+        this.showToast('Privacy Policy - Coming Soon');
+    },
+
+    showTerms() {
+        this.showToast('Terms of Service - Coming Soon');
+    },
+
+    // --- Utilities ---
+    showToast(message, duration = 3000) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateY(-20px)';
+            setTimeout(() => toast.remove(), 300);
+        }, duration);
+    },
+
+    formatDate(dateStr) {
+        const date = new Date(dateStr);
+        const now = new Date();
+        const diff = Math.floor((now - date) / (1000 * 60 * 60 * 24));
+
+        if (diff === 0) return TRANSLATIONS[AppState.language].just_now;
+        if (diff === 1) return '1 ' + TRANSLATIONS[AppState.language].days_ago;
+        if (diff < 7) return diff + ' ' + TRANSLATIONS[AppState.language].days_ago;
+        if (diff < 30) return Math.floor(diff / 7) + 'w ago';
+        return date.toLocaleDateString(AppState.language === 'tr' ? 'tr-TR' : 'en-US');
+    },
+
+    setCancelReminder(id) {
+        this.showToast(TRANSLATIONS[AppState.language].reminder_set);
+    },
+
+    toggleFilterSheet() {
+        document.getElementById('filter-modal').classList.add('active');
+        document.body.style.overflow = 'hidden';
+    },
+
+    closeFilterModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        document.getElementById('filter-modal').classList.remove('active');
+        document.body.style.overflow = '';
+    },
+
+    resetFilters() {
+        AppState.filterStatuses = ['active'];
+        AppState.filterFreqs = ['monthly', 'annual'];
+        AppState.filterSort = 'renewal_date';
+        AppState.filterMaxAmount = 2000;
+        document.querySelectorAll('.filter-status').forEach(cb => { cb.checked = cb.value === 'active'; });
+        document.querySelectorAll('.filter-freq').forEach(cb => { cb.checked = cb.value === 'monthly' || cb.value === 'annual'; });
+        document.getElementById('filter-sort').value = 'renewal_date';
+        document.getElementById('filter-max-amount').value = 2000;
+        document.getElementById('filter-amount-val').textContent = 'Tümü';
+    },
+
+    applyFilters() {
+        AppState.filterStatuses = [...document.querySelectorAll('.filter-status:checked')].map(cb => cb.value);
+        AppState.filterFreqs = [...document.querySelectorAll('.filter-freq:checked')].map(cb => cb.value);
+        AppState.filterSort = document.getElementById('filter-sort').value;
+        const maxVal = parseInt(document.getElementById('filter-max-amount').value);
+        AppState.filterMaxAmount = maxVal >= 2000 ? Infinity : maxVal;
+        document.getElementById('filter-modal').classList.remove('active');
+        document.body.style.overflow = '';
+        this.renderSubscriptionsList();
+    },
+
+    // --- Profile Edit ---
+    openProfileEdit() {
+        if (!AppState.user) return;
+        document.getElementById('profile-name').value = AppState.user.name || '';
+        document.getElementById('profile-surname').value = AppState.user.surname || '';
+        document.getElementById('profile-gender').value = AppState.user.gender || '';
+        document.getElementById('profile-age').value = AppState.user.age || '';
+        document.getElementById('profile-email').value = AppState.user.email || '';
+        document.getElementById('profile-modal').classList.add('active');
+        document.body.style.overflow = 'hidden';
+    },
+
+    closeProfileEdit(event) {
+        if (event && event.target !== event.currentTarget) return;
+        document.getElementById('profile-modal').classList.remove('active');
+        document.body.style.overflow = '';
+    },
+
+    async saveProfileEdit() {
+        const name = document.getElementById('profile-name').value.trim();
+        if (!name) { this.showToast('İsim zorunludur'); return; }
+        const updates = {
+            name,
+            surname: document.getElementById('profile-surname').value.trim(),
+            gender: document.getElementById('profile-gender').value,
+            age: parseInt(document.getElementById('profile-age').value) || 0,
+        };
+        try {
+            const result = await API.put('/user', updates);
+            AppState.user = { ...AppState.user, ...result.user };
+            this.updateUserUI();
+            this.closeProfileEdit();
+            this.showToast(AppState.language === 'tr' ? 'Profil güncellendi' : 'Profile updated');
+        } catch (e) {
+            this.showToast(AppState.language === 'tr' ? 'Güncelleme başarısız' : 'Update failed');
+        }
+    },
+
+    // --- Quick Theme & Language (login/register) ---
+    toggleThemeQuick() {
+        const newTheme = AppState.theme === 'dark' ? 'light' : 'dark';
+        this.changeTheme(newTheme);
+        this._updateQuickIcons();
+    },
+
+    toggleLangQuick() {
+        const newLang = AppState.language === 'tr' ? 'en' : 'tr';
+        this.changeLanguage(newLang);
+        this._updateQuickIcons();
+    },
+
+    _updateQuickIcons() {
+        const themeIcon = AppState.theme === 'dark' ? 'dark_mode' : 'light_mode';
+        const langLabel = AppState.language.toUpperCase();
+        ['login-theme-icon', 'reg-theme-icon'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = themeIcon;
+        });
+        ['login-lang-label', 'reg-lang-label'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = langLabel;
+        });
+    },
+
+    // --- App Tour ---
+    startTour() {
+        const steps = [
+            { title: AppState.language === 'tr' ? 'Ana Sayfa' : 'Dashboard', desc: AppState.language === 'tr' ? 'Aylık harcamanızı ve tüm aboneliklerinizi buradan takip edin.' : 'Track your monthly spending and all subscriptions here.', target: 'dashboard-total' },
+            { title: AppState.language === 'tr' ? 'Aktif Abonelikler' : 'Active Subscriptions', desc: AppState.language === 'tr' ? 'Aktif abonelik sayınız ve yaklaşan ödemeleriniz.' : 'Your active subscriptions and upcoming payments.', target: 'dashboard-active-count' },
+            { title: AppState.language === 'tr' ? 'Son Abonelikler' : 'Recent Subscriptions', desc: AppState.language === 'tr' ? 'En son eklenen abonelikleriniz burada listelenir.' : 'Your most recently added subscriptions appear here.', target: 'dashboard-recent-list' },
+            { title: AppState.language === 'tr' ? 'Abonelikler' : 'Subscriptions', desc: AppState.language === 'tr' ? 'Tüm aboneliklerinizi görüntülemek için bu sekmeye tıklayın.' : 'Tap here to view all your subscriptions.', target: null },
+            { title: AppState.language === 'tr' ? 'Bildirimler' : 'Notifications', desc: AppState.language === 'tr' ? 'Yenileme hatırlatıcıları ve fiyat değişikliklerini buradan takip edin.' : 'Track renewal reminders and price changes here.', target: null },
+        ];
+        AppState.tourSteps = steps;
+        AppState.tourStep = 0;
+        document.getElementById('tour-overlay').classList.remove('hidden');
+        document.getElementById('tour-overlay').style.pointerEvents = 'auto';
+        this._showTourStep(0);
+    },
+
+    _showTourStep(idx) {
+        const steps = AppState.tourSteps || [];
+        if (idx >= steps.length) { this.endTour(); return; }
+        const step = steps[idx];
+        document.getElementById('tour-step-label').textContent = `${idx + 1} / ${steps.length}`;
+        document.getElementById('tour-title').textContent = step.title;
+        document.getElementById('tour-desc').textContent = step.desc;
+        document.getElementById('tour-btn').textContent = idx < steps.length - 1
+            ? (AppState.language === 'tr' ? 'Sonraki' : 'Next')
+            : (AppState.language === 'tr' ? 'Tamam' : 'Done');
+
+        const tooltip = document.getElementById('tour-tooltip');
+        if (step.target) {
+            const el = document.getElementById(step.target);
+            if (el) {
+                const rect = el.getBoundingClientRect();
+                tooltip.style.top = (rect.bottom + 12) + 'px';
+                tooltip.style.left = Math.min(rect.left, window.innerWidth - 280) + 'px';
+                tooltip.style.bottom = 'auto';
+                return;
+            }
+        }
+        tooltip.style.top = 'auto';
+        tooltip.style.bottom = '120px';
+        tooltip.style.left = '24px';
+        tooltip.style.right = '24px';
+        tooltip.style.maxWidth = 'none';
+    },
+
+    nextTour() {
+        AppState.tourStep++;
+        if (AppState.tourStep >= (AppState.tourSteps || []).length) {
+            this.endTour();
+        } else {
+            this._showTourStep(AppState.tourStep);
+        }
+    },
+
+    endTour() {
+        document.getElementById('tour-overlay').classList.add('hidden');
+        document.getElementById('tour-overlay').style.pointerEvents = 'none';
+        localStorage.setItem('tour_done', '1');
+    }
+};
+
+// ==================== INITIALIZE ====================
+document.addEventListener('DOMContentLoaded', () => {
+    app.init();
+});
