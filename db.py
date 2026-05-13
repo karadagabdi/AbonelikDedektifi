@@ -115,6 +115,38 @@ class Database:
             )
         ''')
 
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS gmail_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER UNIQUE NOT NULL,
+                access_token TEXT NOT NULL,
+                refresh_token TEXT DEFAULT '',
+                token_expiry TEXT DEFAULT '',
+                gmail_email TEXT DEFAULT '',
+                last_scan_at TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS gmail_detected (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                email_subject TEXT DEFAULT '',
+                sender TEXT DEFAULT '',
+                amount REAL DEFAULT 0,
+                currency TEXT DEFAULT 'TRY',
+                category TEXT DEFAULT 'other',
+                color TEXT DEFAULT '#515e7a',
+                icon TEXT DEFAULT 'subscriptions',
+                detected_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                status TEXT DEFAULT 'pending',
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ''')
+
         conn.commit()
         conn.close()
 
@@ -469,3 +501,130 @@ class Database:
             ('trial_ending', 'Scribd', 'Trial ends in 2 days. 99 TL will be charged if not cancelled.', None),
         ]:
             self.create_notification(user_id, type_, title, message, sub_id)
+
+    # -------------------------------------------------------------------------
+    # GMAIL TOKENS
+    # -------------------------------------------------------------------------
+
+    def save_gmail_tokens(self, user_id, access_token, refresh_token, token_expiry, gmail_email):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            INSERT INTO gmail_tokens (user_id, access_token, refresh_token, token_expiry, gmail_email)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                access_token = excluded.access_token,
+                refresh_token = excluded.refresh_token,
+                token_expiry = excluded.token_expiry,
+                gmail_email = excluded.gmail_email
+        ''', (user_id, access_token, refresh_token or '', token_expiry or '', gmail_email or ''))
+        conn.commit()
+        conn.close()
+        conn2 = self._connect()
+        conn2.cursor().execute(
+            'UPDATE users SET gmail_connected = 1, gmail_email = ? WHERE id = ?',
+            (gmail_email or '', user_id)
+        )
+        conn2.commit()
+        conn2.close()
+
+    def get_gmail_tokens(self, user_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('SELECT * FROM gmail_tokens WHERE user_id = ?', (user_id,))
+        row = cursor.fetchone()
+        conn.close()
+        return dict(row) if row else None
+
+    def update_gmail_last_scan(self, user_id, scan_time):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            'UPDATE gmail_tokens SET last_scan_at = ? WHERE user_id = ?',
+            (scan_time, user_id)
+        )
+        conn.commit()
+        conn.close()
+
+    def update_gmail_access_token(self, user_id, access_token, token_expiry):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            'UPDATE gmail_tokens SET access_token = ?, token_expiry = ? WHERE user_id = ?',
+            (access_token, token_expiry, user_id)
+        )
+        conn.commit()
+        conn.close()
+
+    def delete_gmail_tokens(self, user_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM gmail_tokens WHERE user_id = ?', (user_id,))
+        cursor.execute(
+            'UPDATE users SET gmail_connected = 0, gmail_email = "" WHERE id = ?',
+            (user_id,)
+        )
+        conn.commit()
+        conn.close()
+
+    # -------------------------------------------------------------------------
+    # GMAIL DETECTED SUBSCRIPTIONS
+    # -------------------------------------------------------------------------
+
+    def add_gmail_detected(self, user_id, name, email_subject, sender,
+                           amount, currency, category, color, icon):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            INSERT INTO gmail_detected
+                (user_id, name, email_subject, sender, amount, currency, category, color, icon)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (user_id, name, email_subject, sender, amount, currency, category, color, icon))
+        detected_id = cursor.lastrowid
+        conn.commit()
+        conn.close()
+        return detected_id
+
+    def get_pending_gmail_detected(self, user_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT * FROM gmail_detected WHERE user_id = ? AND status = 'pending' ORDER BY detected_at DESC",
+            (user_id,)
+        )
+        result = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return result
+
+    def update_gmail_detected_status(self, detected_id, status):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            'UPDATE gmail_detected SET status = ? WHERE id = ?',
+            (status, detected_id)
+        )
+        conn.commit()
+        conn.close()
+
+    def is_gmail_name_dismissed(self, user_id, name):
+        """Returns True if this service name was previously dismissed by the user."""
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT id FROM gmail_detected WHERE user_id = ? AND name = ? AND status = 'dismissed'",
+            (user_id, name)
+        )
+        row = cursor.fetchone()
+        conn.close()
+        return row is not None
+
+    def is_gmail_name_already_pending(self, user_id, name):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT id FROM gmail_detected WHERE user_id = ? AND name = ? AND status = 'pending'",
+            (user_id, name)
+        )
+        row = cursor.fetchone()
+        conn.close()
+        return row is not None

@@ -5,10 +5,11 @@ import hashlib
 import base64
 import secrets
 import datetime
+import re
 from functools import wraps
 from pathlib import Path
 
-from flask import Flask, request, jsonify, g, send_from_directory, make_response
+from flask import Flask, request, jsonify, g, send_from_directory, make_response, redirect
 from flask_cors import CORS
 
 try:
@@ -17,7 +18,216 @@ try:
 except ImportError:
     pass
 
+try:
+    from google_auth_oauthlib.flow import Flow
+    from google.oauth2.credentials import Credentials
+    from google.auth.transport.requests import Request as GoogleRequest
+    from googleapiclient.discovery import build as gmail_build
+    GMAIL_AVAILABLE = True
+except ImportError:
+    GMAIL_AVAILABLE = False
+
 from db import Database
+
+# -----------------------------------------------------------------------------
+# GMAIL CONFIG
+# -----------------------------------------------------------------------------
+
+GOOGLE_CLIENT_ID     = os.environ.get('GOOGLE_CLIENT_ID', '')
+GOOGLE_CLIENT_SECRET = os.environ.get('GOOGLE_CLIENT_SECRET', '')
+GOOGLE_REDIRECT_URI  = os.environ.get('GOOGLE_REDIRECT_URI', 'http://localhost:5000/api/gmail/callback')
+GMAIL_SCOPES         = ['https://www.googleapis.com/auth/gmail.readonly']
+
+KNOWN_SERVICES = {
+    'netflix.com':    {'name': 'Netflix',         'category': 'entertainment', 'color': '#e50914', 'icon': 'movie'},
+    'spotify.com':    {'name': 'Spotify',          'category': 'music',        'color': '#1db954', 'icon': 'music_note'},
+    'apple.com':      {'name': 'Apple',            'category': 'cloud',        'color': '#007aff', 'icon': 'cloud'},
+    'amazon.com':     {'name': 'Amazon Prime',     'category': 'entertainment','color': '#ff9900', 'icon': 'local_shipping'},
+    'youtube.com':    {'name': 'YouTube Premium',  'category': 'entertainment','color': '#ff0000', 'icon': 'play_circle'},
+    'google.com':     {'name': 'Google One',       'category': 'cloud',        'color': '#4285f4', 'icon': 'cloud'},
+    'microsoft.com':  {'name': 'Microsoft 365',    'category': 'software',     'color': '#0078d4', 'icon': 'apps'},
+    'adobe.com':      {'name': 'Adobe CC',         'category': 'software',     'color': '#ff0000', 'icon': 'design_services'},
+    'notion.so':      {'name': 'Notion',           'category': 'software',     'color': '#000000', 'icon': 'notes'},
+    'dropbox.com':    {'name': 'Dropbox',          'category': 'cloud',        'color': '#0061ff', 'icon': 'cloud'},
+    'slack.com':      {'name': 'Slack',            'category': 'software',     'color': '#4a154b', 'icon': 'chat'},
+    'discord.com':    {'name': 'Discord Nitro',    'category': 'entertainment','color': '#5865f2', 'icon': 'games'},
+    'twitch.tv':      {'name': 'Twitch',           'category': 'entertainment','color': '#9146ff', 'icon': 'live_tv'},
+    'hulu.com':       {'name': 'Hulu',             'category': 'entertainment','color': '#3dbb61', 'icon': 'movie'},
+    'disneyplus.com': {'name': 'Disney+',          'category': 'entertainment','color': '#113ccf', 'icon': 'movie'},
+    'linkedin.com':   {'name': 'LinkedIn Premium', 'category': 'software',     'color': '#0077b5', 'icon': 'work'},
+    'canva.com':      {'name': 'Canva Pro',        'category': 'software',     'color': '#00c4cc', 'icon': 'design_services'},
+    'figma.com':      {'name': 'Figma',            'category': 'software',     'color': '#f24e1e', 'icon': 'design_services'},
+    'github.com':     {'name': 'GitHub',           'category': 'software',     'color': '#24292e', 'icon': 'code'},
+    'openai.com':     {'name': 'ChatGPT Plus',     'category': 'software',     'color': '#74aa9c', 'icon': 'chat'},
+    'chatgpt.com':    {'name': 'ChatGPT Plus',     'category': 'software',     'color': '#74aa9c', 'icon': 'chat'},
+    'claude.ai':      {'name': 'Claude Pro',       'category': 'software',     'color': '#d97757', 'icon': 'chat'},
+    'duolingo.com':   {'name': 'Duolingo Plus',    'category': 'fitness',      'color': '#58cc02', 'icon': 'school'},
+    'zoom.us':        {'name': 'Zoom',             'category': 'software',     'color': '#2d8cff', 'icon': 'video_call'},
+    'blutv.com':      {'name': 'BluTV',            'category': 'entertainment','color': '#1e40af', 'icon': 'movie'},
+    'exxen.com':      {'name': 'Exxen',            'category': 'entertainment','color': '#e60026', 'icon': 'movie'},
+    'gain.tv':        {'name': 'Gain',             'category': 'entertainment','color': '#f59e0b', 'icon': 'movie'},
+    'tod.tv':         {'name': 'TOD',              'category': 'entertainment','color': '#00a859', 'icon': 'movie'},
+    'tabii.com':      {'name': 'Tabii',            'category': 'entertainment','color': '#c41e3a', 'icon': 'movie'},
+    'mubi.com':       {'name': 'MUBI',             'category': 'entertainment','color': '#0a0a0a', 'icon': 'movie'},
+    '1password.com':  {'name': '1Password',        'category': 'software',     'color': '#1a8cff', 'icon': 'lock'},
+    'lastpass.com':   {'name': 'LastPass',         'category': 'software',     'color': '#d0021b', 'icon': 'lock'},
+    'nordvpn.com':    {'name': 'NordVPN',          'category': 'software',     'color': '#4687ff', 'icon': 'vpn_lock'},
+    'grammarly.com':  {'name': 'Grammarly',        'category': 'software',     'color': '#15c39a', 'icon': 'spellcheck'},
+}
+
+SUBSCRIPTION_SUBJECT_KEYWORDS = [
+    'subscription', 'abonelik', 'abone', 'invoice', 'fatura', 'receipt', 'makbuz',
+    'payment confirmation', 'ödeme onayı', 'renewal', 'yenileme', 'billing',
+    'membership', 'üyelik', 'plan activated', 'plan renewed', 'your order',
+    'siparişiniz', 'purchase confirmation', 'satın alma', 'premium',
+    'aylık ücret', 'monthly charge', 'annual charge', 'yıllık ücret',
+]
+
+
+def _can_scan_now(last_scan_str: str) -> bool:
+    """True if no scan has happened in the current 23:55-to-23:55 day window."""
+    if not last_scan_str:
+        return True
+    try:
+        last = datetime.datetime.fromisoformat(last_scan_str)
+    except Exception:
+        return True
+    now = datetime.datetime.now()
+    today_boundary = now.replace(hour=23, minute=55, second=0, microsecond=0)
+    window_start = today_boundary if now >= today_boundary else today_boundary - datetime.timedelta(days=1)
+    return last < window_start
+
+
+def _build_gmail_credentials(token_row: dict):
+    """Build a google Credentials object from stored token row, refreshing if needed."""
+    if not GMAIL_AVAILABLE:
+        return None
+    creds = Credentials(
+        token=token_row['access_token'],
+        refresh_token=token_row.get('refresh_token') or None,
+        token_uri='https://oauth2.googleapis.com/token',
+        client_id=GOOGLE_CLIENT_ID,
+        client_secret=GOOGLE_CLIENT_SECRET,
+        scopes=GMAIL_SCOPES,
+    )
+    if token_row.get('token_expiry'):
+        try:
+            creds.expiry = datetime.datetime.fromisoformat(token_row['token_expiry'])
+        except Exception:
+            pass
+    return creds
+
+
+def _scan_gmail_for_subscriptions(user_id: int, token_row: dict) -> list:
+    """Scan Gmail and return list of detected subscription dicts."""
+    if not GMAIL_AVAILABLE:
+        return []
+    creds = _build_gmail_credentials(token_row)
+    if creds and creds.expired and creds.refresh_token:
+        try:
+            creds.refresh(GoogleRequest())
+            db.update_gmail_access_token(user_id, creds.token,
+                                         creds.expiry.isoformat() if creds.expiry else '')
+        except Exception:
+            return []
+
+    try:
+        service = gmail_build('gmail', 'v1', credentials=creds)
+    except Exception:
+        return []
+
+    keyword_query = ' OR '.join(f'subject:"{kw}"' for kw in SUBSCRIPTION_SUBJECT_KEYWORDS[:8])
+    query = f'({keyword_query}) newer_than:1d'
+    try:
+        resp = service.users().messages().list(userId='me', q=query, maxResults=50).execute()
+    except Exception:
+        return []
+
+    messages = resp.get('messages', [])
+    detected = []
+
+    for msg in messages:
+        try:
+            full = service.users().messages().get(
+                userId='me', id=msg['id'], format='metadata',
+                metadataHeaders=['From', 'Subject']
+            ).execute()
+        except Exception:
+            continue
+
+        headers = full.get('payload', {}).get('headers', [])
+        sender = ''
+        subject = ''
+        for h in headers:
+            if h['name'] == 'From':
+                sender = h['value'].lower()
+            elif h['name'] == 'Subject':
+                subject = h['value']
+
+        service_info = None
+        service_name = None
+        for domain, info in KNOWN_SERVICES.items():
+            if domain in sender:
+                service_info = info
+                service_name = info['name']
+                break
+
+        if not service_name:
+            subj_lower = subject.lower()
+            has_kw = any(kw in subj_lower for kw in SUBSCRIPTION_SUBJECT_KEYWORDS)
+            if not has_kw:
+                continue
+            match = re.search(
+                r'(netflix|spotify|amazon|youtube|google|microsoft|adobe|apple|'
+                r'notion|dropbox|slack|discord|twitch|hulu|disney|linkedin|canva|'
+                r'figma|github|openai|blutv|exxen|tabii|mubi|zoom|duolingo|'
+                r'nordvpn|grammarly|1password)',
+                subj_lower
+            )
+            if match:
+                raw = match.group(1)
+                for domain, info in KNOWN_SERVICES.items():
+                    if raw in domain or raw in info['name'].lower():
+                        service_info = info
+                        service_name = info['name']
+                        break
+            if not service_name:
+                continue
+
+        amount_match = re.search(r'[₺$€£]\s*([\d,.]+)', subject)
+        amount = 0.0
+        currency = 'TRY'
+        if amount_match:
+            try:
+                amount = float(amount_match.group(1).replace(',', '.'))
+                if '$' in subject:
+                    currency = 'USD'
+                elif '€' in subject:
+                    currency = 'EUR'
+                elif '£' in subject:
+                    currency = 'GBP'
+            except ValueError:
+                pass
+
+        detected.append({
+            'name': service_name,
+            'email_subject': subject[:200],
+            'sender': sender[:200],
+            'amount': amount,
+            'currency': currency,
+            'category': service_info.get('category', 'other') if service_info else 'other',
+            'color':    service_info.get('color', '#515e7a') if service_info else '#515e7a',
+            'icon':     service_info.get('icon', 'subscriptions') if service_info else 'subscriptions',
+        })
+
+    seen = set()
+    unique = []
+    for d in detected:
+        if d['name'] not in seen:
+            seen.add(d['name'])
+            unique.append(d)
+    return unique
+
 
 # -----------------------------------------------------------------------------
 # SETUP
@@ -243,6 +453,215 @@ def update_settings():
     data = request.get_json(force=True, silent=True) or {}
     db.update_settings(g.current_user['id'], **data)
     return jsonify({'success': True})
+
+# -----------------------------------------------------------------------------
+# GMAIL ROUTES
+# -----------------------------------------------------------------------------
+
+@app.route('/api/gmail/auth')
+@login_required
+def gmail_auth():
+    if not GMAIL_AVAILABLE:
+        return jsonify({'error': 'Gmail kütüphaneleri yüklü değil. pip install -r requirements.txt çalıştırın.'}), 503
+    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+        return jsonify({'error': 'Google OAuth kimlik bilgileri .env dosyasında eksik.'}), 503
+
+    flow = Flow.from_client_config(
+        {
+            'web': {
+                'client_id': GOOGLE_CLIENT_ID,
+                'client_secret': GOOGLE_CLIENT_SECRET,
+                'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+                'token_uri': 'https://oauth2.googleapis.com/token',
+                'redirect_uris': [GOOGLE_REDIRECT_URI],
+            }
+        },
+        scopes=GMAIL_SCOPES,
+        redirect_uri=GOOGLE_REDIRECT_URI,
+    )
+    state = f"{g.current_user['id']}:{secrets.token_urlsafe(16)}"
+    auth_url, _ = flow.authorization_url(
+        access_type='offline',
+        include_granted_scopes='true',
+        prompt='consent',
+        state=state,
+    )
+    return jsonify({'auth_url': auth_url})
+
+
+@app.route('/api/gmail/callback')
+def gmail_callback():
+    if not GMAIL_AVAILABLE:
+        return redirect('/?gmail_error=unavailable')
+
+    state  = request.args.get('state', '')
+    code   = request.args.get('code', '')
+    error  = request.args.get('error', '')
+
+    if error or not code:
+        return redirect(f'/?gmail_error={error or "cancelled"}')
+
+    user_id_str = state.split(':')[0] if ':' in state else ''
+    try:
+        user_id = int(user_id_str)
+    except ValueError:
+        return redirect('/?gmail_error=invalid_state')
+
+    user = db.get_user_by_id(user_id)
+    if not user:
+        return redirect('/?gmail_error=invalid_user')
+
+    flow = Flow.from_client_config(
+        {
+            'web': {
+                'client_id': GOOGLE_CLIENT_ID,
+                'client_secret': GOOGLE_CLIENT_SECRET,
+                'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+                'token_uri': 'https://oauth2.googleapis.com/token',
+                'redirect_uris': [GOOGLE_REDIRECT_URI],
+            }
+        },
+        scopes=GMAIL_SCOPES,
+        redirect_uri=GOOGLE_REDIRECT_URI,
+        state=state,
+    )
+    try:
+        flow.fetch_token(code=code)
+    except Exception as exc:
+        return redirect(f'/?gmail_error=token_fetch_failed')
+
+    creds = flow.credentials
+    expiry_str = creds.expiry.isoformat() if creds.expiry else ''
+
+    gmail_email = ''
+    try:
+        svc = gmail_build('gmail', 'v1', credentials=creds)
+        profile = svc.users().getProfile(userId='me').execute()
+        gmail_email = profile.get('emailAddress', '')
+    except Exception:
+        pass
+
+    db.save_gmail_tokens(
+        user_id,
+        creds.token,
+        creds.refresh_token or '',
+        expiry_str,
+        gmail_email,
+    )
+    return redirect('/?gmail_connected=1')
+
+
+@app.route('/api/gmail/status')
+@login_required
+def gmail_status():
+    token_row = db.get_gmail_tokens(g.current_user['id'])
+    if not token_row:
+        return jsonify({'connected': False})
+    return jsonify({
+        'connected':    True,
+        'gmail_email':  token_row.get('gmail_email', ''),
+        'last_scan_at': token_row.get('last_scan_at', ''),
+        'can_scan_now': _can_scan_now(token_row.get('last_scan_at', '')),
+    })
+
+
+@app.route('/api/gmail/scan', methods=['POST'])
+@login_required
+def gmail_scan():
+    uid = g.current_user['id']
+    token_row = db.get_gmail_tokens(uid)
+    if not token_row:
+        return jsonify({'error': 'Gmail bağlı değil'}), 400
+
+    if not _can_scan_now(token_row.get('last_scan_at', '')):
+        pending = db.get_pending_gmail_detected(uid)
+        return jsonify({
+            'message': 'Bu pencere için tarama zaten yapıldı',
+            'already_scanned': True,
+            'pending_count': len(pending),
+        })
+
+    detected_list = _scan_gmail_for_subscriptions(uid, token_row)
+
+    added_count = 0
+    for det in detected_list:
+        if db.is_gmail_name_dismissed(uid, det['name']):
+            continue
+        if db.is_gmail_name_already_pending(uid, det['name']):
+            continue
+        db.add_gmail_detected(uid, det['name'], det['email_subject'], det['sender'],
+                              det['amount'], det['currency'], det['category'],
+                              det['color'], det['icon'])
+        added_count += 1
+
+    db.update_gmail_last_scan(uid, datetime.datetime.now().isoformat())
+    pending = db.get_pending_gmail_detected(uid)
+    return jsonify({
+        'scanned': True,
+        'new_detections': added_count,
+        'pending_count': len(pending),
+    })
+
+
+@app.route('/api/gmail/pending')
+@login_required
+def gmail_pending():
+    pending = db.get_pending_gmail_detected(g.current_user['id'])
+    return jsonify({'pending': pending})
+
+
+@app.route('/api/gmail/confirm/<int:detected_id>', methods=['POST'])
+@login_required
+def gmail_confirm(detected_id):
+    uid = g.current_user['id']
+    pending = db.get_pending_gmail_detected(uid)
+    item = next((p for p in pending if p['id'] == detected_id), None)
+    if not item:
+        return jsonify({'error': 'Bulunamadı'}), 404
+
+    today = datetime.date.today()
+    renewal_date = (today + datetime.timedelta(days=30)).isoformat()
+
+    sub = db.create_subscription(
+        uid,
+        name=item['name'],
+        description=f"Gmail ile tespit edildi: {item['email_subject'][:80]}",
+        amount=item['amount'] or 0,
+        currency=item['currency'],
+        frequency='monthly',
+        category=item['category'],
+        status='active',
+        payment_method='card',
+        renewal_date=renewal_date,
+        icon=item['icon'],
+        color=item['color'],
+        notes=f"Gönderen: {item['sender'][:100]}",
+    )
+    db.create_notification(uid, 'subscription_added',
+                           'Gmail ile Tespit Edildi',
+                           f"{item['name']} aboneliği eklendi.", sub['id'])
+    db.update_gmail_detected_status(detected_id, 'added')
+    return jsonify({'subscription': sub})
+
+
+@app.route('/api/gmail/dismiss/<int:detected_id>', methods=['POST'])
+@login_required
+def gmail_dismiss(detected_id):
+    uid = g.current_user['id']
+    pending = db.get_pending_gmail_detected(uid)
+    item = next((p for p in pending if p['id'] == detected_id), None)
+    if not item:
+        return jsonify({'error': 'Bulunamadı'}), 404
+    db.update_gmail_detected_status(detected_id, 'dismissed')
+    return jsonify({'success': True})
+
+
+@app.route('/api/gmail/disconnect', methods=['POST'])
+@login_required
+def gmail_disconnect():
+    db.delete_gmail_tokens(g.current_user['id'])
+    return jsonify({'success': True})
+
 
 # -----------------------------------------------------------------------------
 # DATA EXPORT / IMPORT

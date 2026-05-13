@@ -149,6 +149,8 @@ const AppState = {
     isLoading: false,
     onbSlide: 0,
     tourStep: 0,
+    gmailPending: [],
+    gmailCurrentDetection: null,
 };
 
 // ==================== APP CONTROLLER ====================
@@ -168,7 +170,22 @@ const app = {
                 const result = await API.get('/auth/me');
                 AppState.user = result.user;
                 this.updateUserUI();
-                this.goToPage('dashboard', true);
+
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('gmail_connected') === '1') {
+                    history.replaceState({}, '', '/');
+                    this.goToPage('subscriptions', true);
+                    this.showToast('Gmail başarıyla bağlandı!');
+                    setTimeout(() => this.gmailInit(), 500);
+                } else if (params.get('gmail_error')) {
+                    history.replaceState({}, '', '/');
+                    this.showToast('Gmail bağlantısı başarısız: ' + params.get('gmail_error'));
+                    this.goToPage('dashboard', true);
+                } else {
+                    this.goToPage('dashboard', true);
+                }
+
+                setTimeout(() => this.gmailInit(), 1000);
             } catch (error) {
                 localStorage.removeItem('auth_token');
                 this.goToPage('login', true);
@@ -298,7 +315,7 @@ const app = {
                 setTimeout(() => this.startTour(), 800);
             }
         }
-        if (page === 'subscriptions') this.renderSubscriptionsList();
+        if (page === 'subscriptions') { this.renderSubscriptionsList(); this.gmailInit(); }
         if (page === 'alerts') this.renderNotifications();
         if (page === 'details' && AppState.currentSubscription) this.renderDetails();
         if (page === 'settings') this.loadSettings();
@@ -1212,7 +1229,208 @@ const app = {
         document.getElementById('tour-overlay').classList.add('hidden');
         document.getElementById('tour-overlay').style.pointerEvents = 'none';
         localStorage.setItem('tour_done', '1');
-    }
+    },
+
+    // --- Gmail Integration ---
+
+    async gmailInit() {
+        if (!AppState.user) return;
+        try {
+            const status = await API.get('/gmail/status');
+            this._applyGmailStatus(status);
+            if (status.connected && status.can_scan_now) {
+                await this.gmailScan(true);
+            } else if (status.connected) {
+                const { pending } = await API.get('/gmail/pending');
+                if (pending && pending.length > 0) {
+                    AppState.gmailPending = pending;
+                    this._showNextGmailDetection();
+                }
+            }
+        } catch (e) {}
+    },
+
+    _applyGmailStatus(status) {
+        const notConn = document.getElementById('gmail-not-connected');
+        const conn    = document.getElementById('gmail-connected');
+        if (!notConn || !conn) return;
+
+        if (status.connected) {
+            notConn.classList.add('hidden');
+            conn.classList.remove('hidden');
+
+            const emailLabel = document.getElementById('gmail-email-label');
+            if (emailLabel) emailLabel.textContent = status.gmail_email || 'Gmail Bağlı';
+
+            const lastScanLabel = document.getElementById('gmail-last-scan-label');
+            if (lastScanLabel) {
+                if (status.last_scan_at) {
+                    const d = new Date(status.last_scan_at);
+                    lastScanLabel.textContent = `Son tarama: ${d.toLocaleDateString('tr-TR')} ${d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+                } else {
+                    lastScanLabel.textContent = 'Henüz taranmadı';
+                }
+            }
+
+            const scanBtn = document.getElementById('gmail-scan-btn');
+            if (scanBtn) {
+                scanBtn.disabled = !status.can_scan_now;
+                scanBtn.classList.toggle('opacity-40', !status.can_scan_now);
+                scanBtn.classList.toggle('pointer-events-none', !status.can_scan_now);
+            }
+        } else {
+            notConn.classList.remove('hidden');
+            conn.classList.add('hidden');
+        }
+    },
+
+    async gmailConnect() {
+        try {
+            const { auth_url, error } = await API.get('/gmail/auth');
+            if (error) { this.showToast(error); return; }
+            window.location.href = auth_url;
+        } catch (e) {
+            this.showToast(e.message || 'Gmail bağlantısı başlatılamadı');
+        }
+    },
+
+    async gmailScan(silent = false) {
+        const bar = document.getElementById('gmail-scanning-bar');
+        const scanBtn = document.getElementById('gmail-scan-btn');
+        if (bar) bar.classList.remove('hidden');
+        if (scanBtn) { scanBtn.disabled = true; scanBtn.classList.add('opacity-40', 'pointer-events-none'); }
+
+        try {
+            const result = await API.post('/gmail/scan', {});
+            if (bar) bar.classList.add('hidden');
+
+            if (result.already_scanned) {
+                if (!silent) this.showToast('Bu gün için tarama zaten yapıldı (23:55 penceresi)');
+                const { pending } = await API.get('/gmail/pending');
+                if (pending && pending.length > 0) {
+                    AppState.gmailPending = pending;
+                    this._showNextGmailDetection();
+                }
+                return;
+            }
+
+            const lastScanLabel = document.getElementById('gmail-last-scan-label');
+            if (lastScanLabel) {
+                const now = new Date();
+                lastScanLabel.textContent = `Son tarama: ${now.toLocaleDateString('tr-TR')} ${now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+            }
+
+            if (result.new_detections > 0) {
+                const { pending } = await API.get('/gmail/pending');
+                AppState.gmailPending = pending || [];
+                this._updateGmailBadge(AppState.gmailPending.length);
+                this._showNextGmailDetection();
+            } else if (!silent) {
+                this.showToast('Yeni abonelik tespit edilmedi');
+            }
+        } catch (e) {
+            if (bar) bar.classList.add('hidden');
+            if (!silent) this.showToast(e.message || 'Tarama başarısız');
+        } finally {
+            if (scanBtn) {
+                scanBtn.disabled = false;
+                scanBtn.classList.remove('opacity-40', 'pointer-events-none');
+            }
+        }
+    },
+
+    _updateGmailBadge(count) {
+        const badge = document.getElementById('gmail-pending-badge');
+        if (!badge) return;
+        if (count > 0) {
+            badge.textContent = count;
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    },
+
+    _showNextGmailDetection() {
+        const pending = AppState.gmailPending || [];
+        if (pending.length === 0) {
+            this._updateGmailBadge(0);
+            return;
+        }
+        const item = pending[0];
+        AppState.gmailCurrentDetection = item;
+
+        const nameEl  = document.getElementById('gmail-detect-name');
+        const name2El = document.getElementById('gmail-detect-name2');
+        const subjEl  = document.getElementById('gmail-detect-subject');
+        const iconEl  = document.getElementById('gmail-detect-icon');
+        const wrapEl  = document.getElementById('gmail-detect-icon-wrap');
+
+        if (nameEl)  nameEl.textContent  = item.name;
+        if (name2El) name2El.textContent = item.name;
+        if (subjEl)  subjEl.textContent  = item.email_subject ? `"${item.email_subject}"` : '';
+        if (iconEl)  iconEl.textContent  = item.icon || 'subscriptions';
+        if (iconEl)  iconEl.style.color  = item.color || '#515e7a';
+        if (wrapEl)  wrapEl.style.background = (item.color || '#515e7a') + '20';
+
+        document.getElementById('gmail-detect-modal').classList.add('active');
+        document.body.style.overflow = 'hidden';
+        this._updateGmailBadge(pending.length);
+    },
+
+    async gmailDetectYes() {
+        const item = AppState.gmailCurrentDetection;
+        if (!item) return;
+        try {
+            await API.post(`/gmail/confirm/${item.id}`, {});
+            this.showToast(`${item.name} aboneliğe eklendi`);
+        } catch (e) {
+            this.showToast(e.message || 'Eklenemedi');
+        }
+        this._closeGmailDetectModal();
+        AppState.gmailPending = (AppState.gmailPending || []).slice(1);
+        if (AppState.gmailPending.length > 0) {
+            setTimeout(() => this._showNextGmailDetection(), 400);
+        } else {
+            this._updateGmailBadge(0);
+            this.renderSubscriptionsList();
+        }
+    },
+
+    async gmailDetectNo() {
+        const item = AppState.gmailCurrentDetection;
+        if (!item) return;
+        try {
+            await API.post(`/gmail/dismiss/${item.id}`, {});
+        } catch (e) {}
+        this._closeGmailDetectModal();
+        AppState.gmailPending = (AppState.gmailPending || []).slice(1);
+        if (AppState.gmailPending.length > 0) {
+            setTimeout(() => this._showNextGmailDetection(), 400);
+        } else {
+            this._updateGmailBadge(0);
+        }
+    },
+
+    gmailDetectSkip(event) {
+        if (event && event.target !== event.currentTarget) return;
+        this._closeGmailDetectModal();
+    },
+
+    _closeGmailDetectModal() {
+        document.getElementById('gmail-detect-modal').classList.remove('active');
+        document.body.style.overflow = '';
+        AppState.gmailCurrentDetection = null;
+    },
+
+    async gmailDisconnect() {
+        try {
+            await API.post('/gmail/disconnect', {});
+            this.showToast('Gmail bağlantısı kesildi');
+            this._applyGmailStatus({ connected: false });
+        } catch (e) {
+            this.showToast('Bağlantı kesilemedi');
+        }
+    },
 };
 
 // ==================== INITIALIZE ====================
