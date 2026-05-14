@@ -1,4 +1,6 @@
 import sqlite3
+import datetime
+import calendar
 from pathlib import Path
 
 DB_PATH = Path(__file__).parent / "subscriptions.db"
@@ -144,6 +146,19 @@ class Database:
                 detected_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 status TEXT DEFAULT 'pending',
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS payment_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                subscription_id INTEGER NOT NULL,
+                amount REAL NOT NULL,
+                currency TEXT DEFAULT 'TRY',
+                paid_at DATE NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
             )
         ''')
 
@@ -314,7 +329,12 @@ class Database:
         conn.close()
         return result
 
-    def get_monthly_total(self, user_id):
+    def get_monthly_total(self, user_id: int) -> float:
+        """Returns total payments actually made in the current calendar month."""
+        return self.get_current_month_paid(user_id)
+
+    def get_theoretical_monthly(self, user_id: int) -> float:
+        """Returns sum of all active subscriptions normalized to monthly (for reference)."""
         conn = self._connect()
         cursor = conn.cursor()
         cursor.execute('''
@@ -333,6 +353,126 @@ class Database:
         result = cursor.fetchone()
         conn.close()
         return (result[0] if result else 0) or 0
+
+    def get_current_month_paid(self, user_id: int) -> float:
+        """Sum of payments recorded in payment_history for the current calendar month."""
+        current_month = datetime.date.today().strftime('%Y-%m')
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT COALESCE(SUM(amount), 0)
+            FROM payment_history
+            WHERE user_id = ? AND strftime('%Y-%m', paid_at) = ?
+        ''', (user_id, current_month))
+        result = cursor.fetchone()
+        conn.close()
+        return result[0] or 0.0
+
+    def _has_payment_this_month(self, subscription_id: int, month_str: str) -> bool:
+        """True if a payment record exists for this subscription in the given YYYY-MM month."""
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT id FROM payment_history
+            WHERE subscription_id = ? AND strftime('%Y-%m', paid_at) = ?
+        ''', (subscription_id, month_str))
+        row = cursor.fetchone()
+        conn.close()
+        return row is not None
+
+    def _record_payment(self, user_id: int, subscription_id: int,
+                        amount: float, currency: str, paid_at: datetime.date):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            INSERT INTO payment_history (user_id, subscription_id, amount, currency, paid_at)
+            VALUES (?, ?, ?, ?, ?)
+        ''', (user_id, subscription_id, amount, currency, paid_at.isoformat()))
+        conn.commit()
+        conn.close()
+
+    @staticmethod
+    def _advance_renewal_date(renewal_date: datetime.date, frequency: str) -> datetime.date:
+        """Return the next renewal date after the given date."""
+        if frequency == 'monthly':
+            if renewal_date.month == 12:
+                year, month = renewal_date.year + 1, 1
+            else:
+                year, month = renewal_date.year, renewal_date.month + 1
+            max_day = calendar.monthrange(year, month)[1]
+            return renewal_date.replace(year=year, month=month, day=min(renewal_date.day, max_day))
+        elif frequency == 'annual':
+            try:
+                return renewal_date.replace(year=renewal_date.year + 1)
+            except ValueError:
+                return renewal_date.replace(year=renewal_date.year + 1, day=28)
+        elif frequency == 'weekly':
+            return renewal_date + datetime.timedelta(days=7)
+        elif frequency == 'daily':
+            return renewal_date + datetime.timedelta(days=1)
+        else:
+            return renewal_date + datetime.timedelta(days=30)
+
+    def process_due_renewals(self, user_id: int) -> list:
+        """Advance overdue renewal dates and record payments for current-month renewals.
+
+        Returns list of subscription dicts for which a new payment was recorded.
+        Idempotent: calling multiple times in the same month records the payment only once.
+        """
+        today = datetime.date.today()
+        current_month = today.strftime('%Y-%m')
+
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT * FROM subscriptions
+            WHERE user_id = ? AND status = 'active' AND renewal_date <= ?
+        ''', (user_id, today.isoformat()))
+        due_subs = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+
+        newly_paid = []
+
+        for sub in due_subs:
+            try:
+                renewal_date = datetime.date.fromisoformat(sub['renewal_date'])
+            except (ValueError, TypeError):
+                continue
+
+            new_renewal_date = renewal_date
+            payment_recorded = False
+
+            # Walk through every missed cycle until the renewal date is in the future
+            while new_renewal_date <= today:
+                renewal_month = new_renewal_date.strftime('%Y-%m')
+                if renewal_month == current_month and not payment_recorded:
+                    if not self._has_payment_this_month(sub['id'], current_month):
+                        self._record_payment(user_id, sub['id'],
+                                             sub['amount'], sub['currency'], new_renewal_date)
+                        newly_paid.append(sub)
+                    payment_recorded = True
+                new_renewal_date = self._advance_renewal_date(new_renewal_date, sub['frequency'])
+
+            # Persist the updated renewal date
+            conn = self._connect()
+            conn.cursor().execute(
+                'UPDATE subscriptions SET renewal_date = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                (new_renewal_date.isoformat(), sub['id'])
+            )
+            conn.commit()
+            conn.close()
+
+        # Create in-app notifications for newly processed payments
+        for sub in newly_paid:
+            self.create_notification(
+                user_id,
+                'payment_processed',
+                f"{sub['name']} Ödendi",
+                f"{sub['name']} için {sub['amount']} {sub['currency']} ödeme bu ay gerçekleşti.",
+                sub['id'],
+            )
+
+        return newly_paid
 
     def get_category_breakdown(self, user_id):
         conn = self._connect()
@@ -466,14 +606,17 @@ class Database:
     # -------------------------------------------------------------------------
 
     def seed_demo_data(self, user_id):
+        # Renewal dates: 3 are set in early May so process_due_renewals records them
+        # immediately on first dashboard load, showing a non-zero monthly spend.
+        # 3 are set to future dates this month / coming months (not yet paid).
         demo_subs = [
             {'name': 'Netflix Premium', 'description': '4K Ultra HD streaming', 'amount': 149.90,
              'currency': 'TRY', 'frequency': 'monthly', 'category': 'entertainment', 'status': 'active',
-             'payment_method': 'card', 'renewal_date': '2026-05-23', 'icon': 'movie', 'color': '#e50914',
+             'payment_method': 'card', 'renewal_date': '2026-05-03', 'icon': 'movie', 'color': '#e50914',
              'notes': 'Family plan shared with 3 people'},
             {'name': 'Spotify Family', 'description': 'Music streaming for family', 'amount': 59.99,
              'currency': 'TRY', 'frequency': 'monthly', 'category': 'music', 'status': 'active',
-             'payment_method': 'card', 'renewal_date': '2026-05-15', 'icon': 'music_note', 'color': '#1db954',
+             'payment_method': 'card', 'renewal_date': '2026-05-07', 'icon': 'music_note', 'color': '#1db954',
              'notes': '6 accounts included'},
             {'name': 'Adobe Creative Cloud', 'description': 'All apps plan', 'amount': 899.99,
              'currency': 'TRY', 'frequency': 'annual', 'category': 'software', 'status': 'active',
@@ -481,7 +624,7 @@ class Database:
              'notes': 'Photography + Design apps'},
             {'name': 'iCloud+', 'description': '2TB storage plan', 'amount': 64.99,
              'currency': 'TRY', 'frequency': 'monthly', 'category': 'cloud', 'status': 'active',
-             'payment_method': 'apple', 'renewal_date': '2026-05-18', 'icon': 'cloud', 'color': '#007aff',
+             'payment_method': 'apple', 'renewal_date': '2026-05-10', 'icon': 'cloud', 'color': '#007aff',
              'notes': 'Shared with family'},
             {'name': 'YouTube Premium', 'description': 'Ad-free videos', 'amount': 79.99,
              'currency': 'TRY', 'frequency': 'monthly', 'category': 'entertainment', 'status': 'active',

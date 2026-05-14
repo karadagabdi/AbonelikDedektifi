@@ -371,8 +371,10 @@ def create_subscription():
 @login_required
 def get_stats():
     uid = g.current_user['id']
+    db.process_due_renewals(uid)
     return jsonify({
         'monthly_total': db.get_monthly_total(uid),
+        'theoretical_monthly': db.get_theoretical_monthly(uid),
         'category_breakdown': db.get_category_breakdown(uid),
         'upcoming_renewals': len(db.get_upcoming_renewals(uid, 7)),
         'active_count': len(db.get_user_subscriptions(uid, 'active')),
