@@ -258,21 +258,71 @@ class Database:
         return dict(row) if row else None
 
     def get_user_subscriptions(self, user_id, status=None):
+        current_month = datetime.date.today().strftime('%Y-%m')
         conn = self._connect()
         cursor = conn.cursor()
+        paid_subquery = '''
+            (SELECT DISTINCT subscription_id FROM payment_history
+             WHERE strftime('%Y-%m', paid_at) = ?)
+        '''
         if status:
-            cursor.execute(
-                'SELECT * FROM subscriptions WHERE user_id = ? AND status = ? ORDER BY renewal_date ASC',
-                (user_id, status)
-            )
+            cursor.execute(f'''
+                SELECT s.*,
+                       CASE WHEN ph.subscription_id IS NOT NULL THEN 1 ELSE 0 END AS paid_this_month
+                FROM subscriptions s
+                LEFT JOIN {paid_subquery} ph ON ph.subscription_id = s.id
+                WHERE s.user_id = ? AND s.status = ?
+                ORDER BY s.renewal_date ASC
+            ''', (current_month, user_id, status))
         else:
-            cursor.execute(
-                'SELECT * FROM subscriptions WHERE user_id = ? ORDER BY renewal_date ASC',
-                (user_id,)
-            )
+            cursor.execute(f'''
+                SELECT s.*,
+                       CASE WHEN ph.subscription_id IS NOT NULL THEN 1 ELSE 0 END AS paid_this_month
+                FROM subscriptions s
+                LEFT JOIN {paid_subquery} ph ON ph.subscription_id = s.id
+                WHERE s.user_id = ?
+                ORDER BY s.renewal_date ASC
+            ''', (current_month, user_id))
         result = [dict(row) for row in cursor.fetchall()]
         conn.close()
         return result
+
+    def get_paid_this_month_count(self, user_id: int) -> int:
+        """Count distinct subscriptions with a payment recorded this calendar month."""
+        current_month = datetime.date.today().strftime('%Y-%m')
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT COUNT(DISTINCT subscription_id)
+            FROM payment_history
+            WHERE user_id = ? AND strftime('%Y-%m', paid_at) = ?
+        ''', (user_id, current_month))
+        result = cursor.fetchone()
+        conn.close()
+        return result[0] or 0
+
+    def get_upcoming_unpaid_this_month_count(self, user_id: int) -> int:
+        """Count active subs whose renewal_date is still in the current month and unpaid."""
+        today = datetime.date.today()
+        current_month = today.strftime('%Y-%m')
+        _, last_day = calendar.monthrange(today.year, today.month)
+        month_end = today.replace(day=last_day).isoformat()
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT COUNT(s.id)
+            FROM subscriptions s
+            WHERE s.user_id = ? AND s.status = 'active'
+              AND s.renewal_date > ? AND s.renewal_date <= ?
+              AND NOT EXISTS (
+                  SELECT 1 FROM payment_history ph
+                  WHERE ph.subscription_id = s.id
+                    AND strftime('%Y-%m', ph.paid_at) = ?
+              )
+        ''', (user_id, today.isoformat(), month_end, current_month))
+        result = cursor.fetchone()
+        conn.close()
+        return result[0] or 0
 
     def update_subscription(self, sub_id, **kwargs):
         allowed = {'name', 'description', 'amount', 'currency', 'frequency',

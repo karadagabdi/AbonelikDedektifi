@@ -351,7 +351,9 @@ def logout():
 @app.route('/api/subscriptions', methods=['GET'])
 @login_required
 def get_subscriptions():
-    subs = db.get_user_subscriptions(g.current_user['id'], request.args.get('status'))
+    uid = g.current_user['id']
+    db.process_due_renewals(uid)
+    subs = db.get_user_subscriptions(uid, request.args.get('status'))
     return jsonify({'subscriptions': subs})
 
 @app.route('/api/subscriptions', methods=['POST'])
@@ -378,6 +380,8 @@ def get_stats():
         'category_breakdown': db.get_category_breakdown(uid),
         'upcoming_renewals': len(db.get_upcoming_renewals(uid, 7)),
         'active_count': len(db.get_user_subscriptions(uid, 'active')),
+        'paid_this_month_count': db.get_paid_this_month_count(uid),
+        'upcoming_unpaid_count': db.get_upcoming_unpaid_this_month_count(uid),
     })
 
 @app.route('/api/subscriptions/<int:sub_id>', methods=['GET'])

@@ -78,7 +78,8 @@ const TRANSLATIONS = {
         delete_desc: "Bu işlem geri alınamaz.", since_start: "Başlangıçtan beri",
         no_account: "Hesabınız yok mu?", have_account: "Zaten hesabınız var mı?",
         register: "Kayıt Ol", login: "Giriş Yap",
-        savings_desc: "Kullanmadığınız abonelikler tespit edildi."
+        savings_desc: "Kullanmadığınız abonelikler tespit edildi.",
+        filter_paid: "Ödenen", filter_unpaid: "Ödenmeyen", filter_all: "Tümü"
     },
     en: {
         app_name: "Subscription Detector", welcome: "Welcome", monthly_spending: "Monthly Spending",
@@ -124,7 +125,8 @@ const TRANSLATIONS = {
         delete_desc: "This action cannot be undone.", since_start: "Since start",
         no_account: "Don't have an account?", have_account: "Already have an account?",
         register: "Register", login: "Login",
-        savings_desc: "We noticed subscriptions you haven't used."
+        savings_desc: "We noticed subscriptions you haven't used.",
+        filter_paid: "Paid", filter_unpaid: "Unpaid", filter_all: "All"
     }
 };
 
@@ -141,6 +143,7 @@ const AppState = {
     currentSubscription: null,
     deleteTarget: null,
     filterCategory: 'all',
+    filterPayment: null,
     filterStatuses: ['active'],
     filterFreqs: ['monthly', 'annual'],
     filterSort: 'renewal_date',
@@ -529,10 +532,10 @@ const app = {
             }
 
             const activeCountEl = document.getElementById('dashboard-active-count');
-            if (activeCountEl) activeCountEl.textContent = statsResult.active_count || 0;
+            if (activeCountEl) activeCountEl.textContent = statsResult.paid_this_month_count ?? statsResult.active_count ?? 0;
 
             const upcomingEl = document.getElementById('dashboard-upcoming-count');
-            if (upcomingEl) upcomingEl.textContent = statsResult.upcoming_renewals || 0;
+            if (upcomingEl) upcomingEl.textContent = statsResult.upcoming_unpaid_count ?? statsResult.upcoming_renewals ?? 0;
 
             const recentList = document.getElementById('dashboard-recent-list');
             if (recentList) {
@@ -542,6 +545,12 @@ const app = {
         } catch (error) {
             console.error('Dashboard error:', error);
         }
+    },
+
+    goToSubscriptionsWithPaymentFilter(paymentFilter) {
+        AppState.filterPayment = paymentFilter;
+        AppState.filterCategory = 'all';
+        this.goToPage('subscriptions');
     },
 
     createSubscriptionCard(sub, index = 0) {
@@ -585,19 +594,37 @@ const app = {
             console.error('Failed to load subscriptions:', error);
         }
 
-        let filtered = AppState.subscriptions.filter(s =>
-            AppState.filterStatuses.length === 0 || AppState.filterStatuses.includes(s.status)
-        );
+        this._syncPaymentFilterChips();
+
+        const today = new Date().toISOString().slice(0, 10);
+        const currentYearMonth = today.slice(0, 7);
+
+        let filtered;
+        if (AppState.filterPayment === 'paid') {
+            filtered = AppState.subscriptions.filter(s => s.paid_this_month);
+        } else if (AppState.filterPayment === 'unpaid') {
+            filtered = AppState.subscriptions.filter(s =>
+                s.status === 'active' &&
+                !s.paid_this_month &&
+                s.renewal_date &&
+                s.renewal_date.startsWith(currentYearMonth) &&
+                s.renewal_date > today
+            );
+        } else {
+            filtered = AppState.subscriptions.filter(s =>
+                AppState.filterStatuses.length === 0 || AppState.filterStatuses.includes(s.status)
+            );
+        }
 
         if (AppState.filterCategory !== 'all') {
             filtered = filtered.filter(s => s.category === AppState.filterCategory);
         }
 
-        if (AppState.filterFreqs && AppState.filterFreqs.length > 0) {
+        if (AppState.filterFreqs && AppState.filterFreqs.length > 0 && !AppState.filterPayment) {
             filtered = filtered.filter(s => AppState.filterFreqs.includes(s.frequency));
         }
 
-        if (AppState.filterMaxAmount && AppState.filterMaxAmount < Infinity) {
+        if (AppState.filterMaxAmount && AppState.filterMaxAmount < Infinity && !AppState.filterPayment) {
             filtered = filtered.filter(s => s.amount <= AppState.filterMaxAmount);
         }
 
@@ -624,6 +651,24 @@ const app = {
         }
 
         list.innerHTML = filtered.map((sub, i) => this.createSubscriptionCard(sub, i)).join('');
+    },
+
+    setPaymentFilter(filter) {
+        AppState.filterPayment = filter === AppState.filterPayment ? null : filter;
+        this._syncPaymentFilterChips();
+        this.renderSubscriptionsList();
+    },
+
+    _syncPaymentFilterChips() {
+        document.querySelectorAll('.payment-filter-btn').forEach(btn => {
+            const isActive = btn.dataset.payment === (AppState.filterPayment || 'all');
+            btn.classList.toggle('bg-secondary', isActive);
+            btn.classList.toggle('text-on-secondary', isActive);
+            btn.classList.toggle('bg-surface-variant', !isActive);
+            btn.classList.toggle('text-primary', !isActive);
+            btn.classList.toggle('border', !isActive);
+            btn.classList.toggle('border-outline-variant', !isActive);
+        });
     },
 
     // --- Subscription Details ---
@@ -1089,11 +1134,13 @@ const app = {
         AppState.filterFreqs = ['monthly', 'annual'];
         AppState.filterSort = 'renewal_date';
         AppState.filterMaxAmount = 2000;
+        AppState.filterPayment = null;
         document.querySelectorAll('.filter-status').forEach(cb => { cb.checked = cb.value === 'active'; });
         document.querySelectorAll('.filter-freq').forEach(cb => { cb.checked = cb.value === 'monthly' || cb.value === 'annual'; });
         document.getElementById('filter-sort').value = 'renewal_date';
         document.getElementById('filter-max-amount').value = 2000;
         document.getElementById('filter-amount-val').textContent = 'Tümü';
+        this._syncPaymentFilterChips();
     },
 
     applyFilters() {

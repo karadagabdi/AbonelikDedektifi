@@ -272,18 +272,20 @@
             </section>
 
             <section class="grid grid-cols-2 gap-4">
-                <div class="bg-surface-variant p-5 rounded-card flex flex-col justify-between aspect-square">
+                <div class="bg-surface-variant p-5 rounded-card flex flex-col justify-between aspect-square touch-feedback cursor-pointer"
+                     onclick="app.goToSubscriptionsWithPaymentFilter('paid')">
                     <div class="w-10 h-10 rounded-lg bg-secondary/20 flex items-center justify-center">
-                        <span class="material-symbols-outlined text-secondary">analytics</span>
+                        <span class="material-symbols-outlined text-secondary">check_circle</span>
                     </div>
                     <div>
                         <p class="text-display" id="dashboard-active-count">0</p>
                         <p class="text-label text-on-surface-variant/70 uppercase" data-i18n="active_subs">Active Subs</p>
                     </div>
                 </div>
-                <div class="bg-surface-variant p-5 rounded-card flex flex-col justify-between aspect-square">
+                <div class="bg-surface-variant p-5 rounded-card flex flex-col justify-between aspect-square touch-feedback cursor-pointer"
+                     onclick="app.goToSubscriptionsWithPaymentFilter('unpaid')">
                     <div class="w-10 h-10 rounded-lg bg-secondary/20 flex items-center justify-center">
-                        <span class="material-symbols-outlined text-secondary">history</span>
+                        <span class="material-symbols-outlined text-secondary">schedule</span>
                     </div>
                     <div>
                         <p class="text-display" id="dashboard-upcoming-count">0</p>
@@ -387,6 +389,15 @@
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="payment-filters">
+                <button class="payment-filter-btn px-4 py-2 rounded-chip bg-secondary text-on-secondary text-label whitespace-nowrap touch-feedback" data-payment="all"
+                        onclick="app.setPaymentFilter(null)">Tümü</button>
+                <button class="payment-filter-btn px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-payment="paid"
+                        onclick="app.setPaymentFilter('paid')">Ödenen</button>
+                <button class="payment-filter-btn px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-payment="unpaid"
+                        onclick="app.setPaymentFilter('unpaid')">Ödenmeyen</button>
             </div>
 
             <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2" id="category-filters">
