@@ -643,6 +643,15 @@ class Database:
         conn.close()
         return result
 
+    def delete_notification(self, notif_id: int, user_id: int) -> bool:
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM notifications WHERE id = ? AND user_id = ?', (notif_id, user_id))
+        conn.commit()
+        affected = cursor.rowcount > 0
+        conn.close()
+        return affected
+
     def mark_notification_read(self, notif_id):
         conn = self._connect()
         cursor = conn.cursor()

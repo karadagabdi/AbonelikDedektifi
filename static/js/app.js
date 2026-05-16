@@ -958,9 +958,14 @@ const app = {
         const history = document.getElementById('notifications-history');
         if (!list || !history) return;
 
+        let monthlyTotal = 0;
         try {
-            const result = await API.get('/notifications');
-            AppState.notifications = result.notifications || [];
+            const [notifResult, statsResult] = await Promise.all([
+                API.get('/notifications'),
+                API.get('/subscriptions/stats')
+            ]);
+            AppState.notifications = notifResult.notifications || [];
+            monthlyTotal = statsResult.monthly_total || 0;
         } catch (error) {
             console.error('Failed to load notifications:', error);
         }
@@ -981,16 +986,9 @@ const app = {
             }
         }
 
-        const monthTotal = AppState.subscriptions
-            .filter(s => s.status === 'active')
-            .reduce((sum, s) => {
-                const amount = s.currency === 'USD' ? s.amount * 32 : s.amount;
-                return sum + (s.frequency === 'annual' ? amount / 12 : amount);
-            }, 0);
-
         const monthTotalEl = document.getElementById('alerts-month-total');
         if (monthTotalEl) {
-            monthTotalEl.textContent = AppState.language === 'tr' ? `₺${monthTotal.toFixed(0)}` : `$${monthTotal.toFixed(0)}`;
+            monthTotalEl.textContent = AppState.language === 'tr' ? `₺${monthlyTotal.toFixed(2)}` : `$${monthlyTotal.toFixed(2)}`;
         }
 
         if (unread.length === 0) {
@@ -1004,35 +1002,176 @@ const app = {
             list.innerHTML = unread.map((n, i) => this.createNotificationCard(n, i)).join('');
         }
 
-        history.innerHTML = read.slice(0, 5).map((n, i) => this.createNotificationCard(n, i, true)).join('');
+        if (read.length === 0) {
+            history.innerHTML = '';
+        } else {
+            history.innerHTML = read.map((n, i) => this.createNotificationCard(n, i, true)).join('');
+        }
+
+        setTimeout(() => this._initSwipeCards(), 50);
     },
 
     createNotificationCard(notif, index = 0, isHistory = false) {
-        const icons = { renewal: 'notifications', price_change: 'trending_up', trial_ending: 'schedule', payment_success: 'check_circle', payment_failed: 'error', subscription_added: 'add_circle' };
-        const colors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary' };
+        const icons = { renewal: 'notifications', price_change: 'trending_up', trial_ending: 'schedule', payment_success: 'check_circle', payment_failed: 'error', subscription_added: 'add_circle', payment_processed: 'check_circle' };
+        const colors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary', payment_processed: 'success' };
+        const bgColors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary', payment_processed: 'success' };
 
         const icon = icons[notif.type] || 'notifications';
         const color = colors[notif.type] || 'primary';
+        const dateStr = this.formatDate(notif.created_at);
+
+        if (isHistory) {
+            return `
+                <div class="flex items-start gap-3 p-3.5 bg-surface-variant/40 rounded-xl border border-outline-variant/20 opacity-65" data-id="${notif.id}">
+                    <div class="w-9 h-9 rounded-lg bg-surface/60 flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-${color}" style="font-variation-settings:'FILL' 1; font-size:18px; opacity:0.6">${icon}</span>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex justify-between items-start gap-2">
+                            <p class="text-sm font-medium text-on-surface-variant leading-snug">${notif.title}</p>
+                            <button onclick="event.stopPropagation(); app.deleteNotification(${notif.id})"
+                                    class="w-7 h-7 flex items-center justify-center rounded-full hover:bg-error/15 transition-colors shrink-0 touch-feedback"
+                                    title="${AppState.language === 'tr' ? 'Sil' : 'Delete'}">
+                                <span class="material-symbols-outlined text-on-surface-variant/40 hover:text-error" style="font-size:16px; font-variation-settings:'FILL' 1">delete</span>
+                            </button>
+                        </div>
+                        <p class="text-xs text-on-surface-variant/60 mt-0.5 leading-snug">${notif.message}</p>
+                        <p class="text-xs text-on-surface-variant/40 mt-1">${dateStr}</p>
+                    </div>
+                </div>
+            `;
+        }
 
         return `
             <div class="swipe-card" data-id="${notif.id}">
-                <div class="swipe-bg bg-error-container">
-                    <span class="material-symbols-outlined text-on-error-container">delete</span>
-                </div>
-                <div class="swipe-content bg-surface-variant rounded-card p-4 flex items-start gap-4 border border-outline-variant/30 ${isHistory ? 'opacity-60' : ''}">
-                    <div class="w-12 h-12 rounded-lg bg-surface flex items-center justify-center shrink-0">
-                        <span class="material-symbols-outlined text-${color}" style="font-variation-settings: 'FILL' 1;">${icon}</span>
+                <div class="swipe-content rounded-xl p-3.5 flex items-start gap-3 border border-outline-variant/30" style="background-color: var(--error-container);">
+                    <div class="w-10 h-10 rounded-xl bg-surface flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-${color}" style="font-variation-settings:'FILL' 1; font-size:20px">${icon}</span>
                     </div>
                     <div class="flex-1 min-w-0">
-                        <div class="flex justify-between items-start mb-1">
-                            <h3 class="text-title text-primary">${notif.title}</h3>
-                            ${!isHistory ? `<span class="text-label text-on-surface-variant">${this.formatDate(notif.created_at)}</span>` : ''}
+                        <div class="flex justify-between items-start gap-2 mb-0.5">
+                            <p class="text-sm font-semibold text-primary leading-snug flex-1">${notif.title}</p>
+                            <button onclick="event.stopPropagation(); app.markNotificationRead(${notif.id})"
+                                    class="w-7 h-7 flex items-center justify-center rounded-full hover:bg-success/15 transition-colors touch-feedback shrink-0"
+                                    title="${AppState.language === 'tr' ? 'Okundu İşaretle' : 'Mark as Read'}">
+                                <span class="material-symbols-outlined text-on-surface-variant/50 hover:text-success" style="font-size:16px; font-variation-settings:'FILL' 1">done</span>
+                            </button>
                         </div>
-                        <p class="text-body text-on-surface">${notif.message}</p>
+                        <p class="text-sm text-on-surface leading-snug">${notif.message}</p>
+                        <p class="text-xs text-on-surface-variant/50 mt-1">${dateStr}</p>
                     </div>
                 </div>
             </div>
         `;
+    },
+
+    _animateCardOut(card) {
+        card.style.transition = 'opacity 0.2s ease';
+        card.style.opacity = '0';
+        const h = card.offsetHeight;
+        card.style.overflow = 'hidden';
+        setTimeout(() => {
+            card.style.transition = 'max-height 0.25s ease, margin 0.25s ease, padding 0.25s ease';
+            card.style.maxHeight = h + 'px';
+            requestAnimationFrame(() => {
+                card.style.maxHeight = '0';
+                card.style.marginBottom = '0';
+            });
+        }, 150);
+        setTimeout(() => card.remove(), 400);
+    },
+
+    async markNotificationRead(id) {
+        const card = document.querySelector(`.swipe-card[data-id="${id}"]`);
+        if (card) this._animateCardOut(card);
+        try {
+            await API.post(`/notifications/${id}/read`);
+            const result = await API.get('/notifications/unread-count');
+            const count = result.count || 0;
+            const badge = document.getElementById('nav-badge');
+            if (badge) {
+                badge.textContent = count;
+                badge.classList.toggle('hidden', count === 0);
+            }
+            const pendingEl = document.getElementById('alerts-pending');
+            if (pendingEl) {
+                const cur = parseInt(pendingEl.textContent) || 0;
+                if (cur > 0) pendingEl.textContent = cur - 1;
+            }
+            // Re-render history section to show newly read notification
+            setTimeout(async () => {
+                try {
+                    const res = await API.get('/notifications');
+                    AppState.notifications = res.notifications || [];
+                    const read = AppState.notifications.filter(n => n.is_read);
+                    const historyEl = document.getElementById('notifications-history');
+                    if (historyEl) {
+                        historyEl.innerHTML = read.map((n, i) => this.createNotificationCard(n, i, true)).join('');
+                    }
+                } catch (_) {}
+            }, 450);
+        } catch (e) {
+            this.showToast(AppState.language === 'tr' ? 'İşaretlenemedi' : 'Could not mark as read');
+        }
+    },
+
+    async deleteNotification(id) {
+        const card = document.querySelector(`[data-id="${id}"]`);
+        if (card) this._animateCardOut(card);
+        try {
+            await API.del(`/notifications/${id}`);
+            const result = await API.get('/notifications/unread-count');
+            const count = result.count || 0;
+            const badge = document.getElementById('nav-badge');
+            if (badge) {
+                badge.textContent = count;
+                badge.classList.toggle('hidden', count === 0);
+            }
+            const pendingEl = document.getElementById('alerts-pending');
+            if (pendingEl) {
+                const cur = parseInt(pendingEl.textContent) || 0;
+                if (cur > 0) pendingEl.textContent = cur - 1;
+            }
+        } catch (e) {
+            this.showToast(AppState.language === 'tr' ? 'Bildirim silinemedi' : 'Could not delete');
+        }
+    },
+
+    _initSwipeCards() {
+        document.querySelectorAll('.swipe-card').forEach(card => {
+            const content = card.querySelector('.swipe-content');
+            if (!content || card._swipeInit) return;
+            card._swipeInit = true;
+
+            let startX = 0;
+            let dx = 0;
+            let dragging = false;
+
+            content.addEventListener('touchstart', e => {
+                startX = e.touches[0].clientX;
+                dragging = true;
+                content.style.transition = 'none';
+            }, { passive: true });
+
+            content.addEventListener('touchmove', e => {
+                if (!dragging) return;
+                dx = e.touches[0].clientX - startX;
+                if (dx < 0) content.style.transform = `translateX(${Math.max(dx, -card.offsetWidth)}px)`;
+            }, { passive: true });
+
+            content.addEventListener('touchend', () => {
+                if (!dragging) return;
+                dragging = false;
+                content.style.transition = 'transform 0.25s ease';
+                if (dx < -(card.offsetWidth * 0.35)) {
+                    content.style.transform = 'translateX(-100%)';
+                    setTimeout(() => this.deleteNotification(parseInt(card.dataset.id)), 100);
+                } else {
+                    content.style.transform = 'translateX(0)';
+                }
+                dx = 0;
+            });
+        });
     },
 
     async markAllRead() {
