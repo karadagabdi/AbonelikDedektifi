@@ -79,7 +79,10 @@ const TRANSLATIONS = {
         no_account: "Hesabınız yok mu?", have_account: "Zaten hesabınız var mı?",
         register: "Kayıt Ol", login: "Giriş Yap",
         savings_desc: "Kullanmadığınız abonelikler tespit edildi.",
-        filter_paid: "Ödenen", filter_unpaid: "Ödenmeyen", filter_all: "Tümü"
+        filter_paid: "Ödenen", filter_unpaid: "Ödenmeyen", filter_all: "Tümü",
+        no_recent_paid: "Henüz bu ay ödeme yapılmış aboneliğiniz bulunmamaktadır.",
+        no_recent_paid_desc: "İlk yenileme gerçekleştiğinde burada görünecektir.",
+        paid_on: "ödendi"
     },
     en: {
         app_name: "Subscription Detector", welcome: "Welcome", monthly_spending: "Monthly Spending",
@@ -126,7 +129,10 @@ const TRANSLATIONS = {
         no_account: "Don't have an account?", have_account: "Already have an account?",
         register: "Register", login: "Login",
         savings_desc: "We noticed subscriptions you haven't used.",
-        filter_paid: "Paid", filter_unpaid: "Unpaid", filter_all: "All"
+        filter_paid: "Paid", filter_unpaid: "Unpaid", filter_all: "All",
+        no_recent_paid: "No payments recorded this month yet.",
+        no_recent_paid_desc: "Your first renewal will appear here.",
+        paid_on: "paid on"
     }
 };
 
@@ -516,9 +522,10 @@ const app = {
     // --- Dashboard ---
     async renderDashboard() {
         try {
-            const [statsResult, subsResult] = await Promise.all([
+            const [statsResult, subsResult, recentPaidResult] = await Promise.all([
                 API.get('/subscriptions/stats'),
-                API.get('/subscriptions')
+                API.get('/subscriptions'),
+                API.get('/subscriptions/recent-paid')
             ]);
 
             AppState.subscriptions = subsResult.subscriptions || [];
@@ -539,8 +546,18 @@ const app = {
 
             const recentList = document.getElementById('dashboard-recent-list');
             if (recentList) {
-                const recent = AppState.subscriptions.slice(0, 3);
-                recentList.innerHTML = recent.map((sub, i) => this.createSubscriptionCard(sub, i)).join('');
+                const recentPaid = recentPaidResult.subscriptions || [];
+                if (recentPaid.length === 0) {
+                    const t = TRANSLATIONS[AppState.language];
+                    recentList.innerHTML = `
+                        <div class="flex flex-col items-center justify-center py-8 gap-3 text-center">
+                            <span class="material-symbols-outlined text-5xl text-on-surface-variant/30" style="font-variation-settings:'FILL' 0">receipt_long</span>
+                            <p class="text-body text-on-surface-variant/60">${t.no_recent_paid}</p>
+                            <p class="text-small text-on-surface-variant/40">${t.no_recent_paid_desc}</p>
+                        </div>`;
+                } else {
+                    recentList.innerHTML = recentPaid.map((sub, i) => this.createRecentPaidCard(sub, i)).join('');
+                }
             }
         } catch (error) {
             console.error('Dashboard error:', error);
@@ -551,6 +568,35 @@ const app = {
         AppState.filterPayment = paymentFilter;
         AppState.filterCategory = 'all';
         this.goToPage('subscriptions');
+    },
+
+    createRecentPaidCard(sub, index = 0) {
+        const isAnnual = sub.frequency === 'annual';
+        const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
+        const symbol = sub.currency === 'USD' ? '$' : '₺';
+        const t = TRANSLATIONS[AppState.language];
+        const paidLabel = sub.paid_at
+            ? `${t.paid_on} ${sub.paid_at}`
+            : t.renews_on + ' ' + sub.renewal_date;
+        return `
+            <div class="bg-surface-variant p-4 rounded-card flex items-center gap-4 touch-feedback animate-fade-in"
+                 style="animation-delay: ${index * 0.05}s"
+                 onclick="app.viewSubscription(${sub.id})">
+                <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style="background: ${sub.color}20">
+                    <span class="material-symbols-outlined" style="color: ${sub.color}; font-variation-settings: 'FILL' 1;">${sub.icon}</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <h4 class="text-title text-primary truncate">${sub.name}</h4>
+                    <p class="text-small text-on-surface-variant/60">${paidLabel}</p>
+                </div>
+                <div class="text-right shrink-0">
+                    <p class="text-title text-primary">${symbol}${amount.toFixed(2)}</p>
+                    <span class="inline-block px-2 py-0.5 rounded-chip bg-secondary/10 text-secondary text-micro uppercase">
+                        ${isAnnual ? t.annual : t.monthly}
+                    </span>
+                </div>
+            </div>
+        `;
     },
 
     createSubscriptionCard(sub, index = 0) {

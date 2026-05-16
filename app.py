@@ -369,6 +369,13 @@ def create_subscription():
                            'New Subscription', f"{sub['name']} has been added.", sub['id'])
     return jsonify({'subscription': sub}), 201
 
+@app.route('/api/subscriptions/recent-paid', methods=['GET'])
+@login_required
+def get_recent_paid():
+    uid = g.current_user['id']
+    db.process_due_renewals(uid)
+    return jsonify({'subscriptions': db.get_recently_paid_this_month(uid)})
+
 @app.route('/api/subscriptions/stats', methods=['GET'])
 @login_required
 def get_stats():

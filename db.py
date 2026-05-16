@@ -287,6 +287,31 @@ class Database:
         conn.close()
         return result
 
+    def get_recently_paid_this_month(self, user_id: int, limit: int = 3) -> list:
+        """Return up to `limit` subscriptions paid this month, newest first, each with paid_at."""
+        today = datetime.date.today()
+        current_month = today.strftime('%Y-%m')
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT s.*, ph.paid_at
+            FROM subscriptions s
+            JOIN (
+                SELECT subscription_id, MAX(paid_at) AS paid_at
+                FROM payment_history
+                WHERE user_id = ?
+                  AND strftime('%Y-%m', paid_at) = ?
+                  AND paid_at <= ?
+                GROUP BY subscription_id
+            ) ph ON ph.subscription_id = s.id
+            WHERE s.user_id = ?
+            ORDER BY ph.paid_at DESC
+            LIMIT ?
+        ''', (user_id, current_month, today.isoformat(), user_id, limit))
+        result = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return result
+
     def get_paid_this_month_count(self, user_id: int) -> int:
         """Count distinct subscriptions with a payment recorded this calendar month."""
         current_month = datetime.date.today().strftime('%Y-%m')
