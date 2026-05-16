@@ -54,6 +54,14 @@ class Database:
             if col not in existing_cols:
                 cursor.execute(f'ALTER TABLE users ADD COLUMN {col} {definition}')
 
+        existing_sub_cols = [row[1] for row in cursor.execute("PRAGMA table_info(subscriptions)").fetchall()]
+        for col, definition in [
+            ('next_amount', 'REAL DEFAULT NULL'),
+            ('next_amount_effective_date', 'DATE DEFAULT NULL'),
+        ]:
+            if col not in existing_sub_cols:
+                cursor.execute(f'ALTER TABLE subscriptions ADD COLUMN {col} {definition}')
+
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS subscriptions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -352,7 +360,8 @@ class Database:
     def update_subscription(self, sub_id, **kwargs):
         allowed = {'name', 'description', 'amount', 'currency', 'frequency',
                    'category', 'status', 'payment_method', 'renewal_date',
-                   'trial_end_date', 'icon', 'color', 'notes'}
+                   'trial_end_date', 'icon', 'color', 'notes',
+                   'next_amount', 'next_amount_effective_date'}
         updates = {k: v for k, v in kwargs.items() if k in allowed}
         if not updates:
             return self.get_subscription_by_id(sub_id)
@@ -488,6 +497,22 @@ class Database:
         else:
             return renewal_date + datetime.timedelta(days=30)
 
+    def _apply_scheduled_price(self, sub_id: int, old_amount: float, new_amount: float):
+        """Activate a scheduled price: update amount, clear next_amount fields, log price history."""
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            'UPDATE subscriptions SET amount=?, next_amount=NULL, next_amount_effective_date=NULL '
+            'WHERE id=?',
+            (new_amount, sub_id)
+        )
+        cursor.execute(
+            'INSERT INTO price_history (subscription_id, old_amount, new_amount) VALUES (?,?,?)',
+            (sub_id, old_amount, new_amount)
+        )
+        conn.commit()
+        conn.close()
+
     def process_due_renewals(self, user_id: int) -> list:
         """Advance overdue renewal dates and record payments for current-month renewals.
 
@@ -522,8 +547,20 @@ class Database:
                 renewal_month = new_renewal_date.strftime('%Y-%m')
                 if renewal_month == current_month and not payment_recorded:
                     if not self._has_payment_this_month(sub['id'], current_month):
+                        payment_amount = sub['amount']
+                        next_amount = sub.get('next_amount')
+                        next_date_str = sub.get('next_amount_effective_date')
+                        if next_amount and next_date_str:
+                            try:
+                                next_effective = datetime.date.fromisoformat(next_date_str)
+                                if new_renewal_date >= next_effective:
+                                    self._apply_scheduled_price(
+                                        sub['id'], sub['amount'], next_amount)
+                                    payment_amount = next_amount
+                            except (ValueError, TypeError):
+                                pass
                         self._record_payment(user_id, sub['id'],
-                                             sub['amount'], sub['currency'], new_renewal_date)
+                                             payment_amount, sub['currency'], new_renewal_date)
                         newly_paid.append(sub)
                     payment_recorded = True
                 new_renewal_date = self._advance_renewal_date(new_renewal_date, sub['frequency'])
@@ -584,11 +621,32 @@ class Database:
         conn.close()
         return result
 
+    def update_payment(self, payment_id: int, user_id: int,
+                       amount: float = None, paid_at: str = None) -> bool:
+        updates = {}
+        if amount is not None:
+            updates['amount'] = amount
+        if paid_at is not None:
+            updates['paid_at'] = paid_at
+        if not updates:
+            return False
+        set_clause = ', '.join(f'{k} = ?' for k in updates)
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            f'UPDATE payment_history SET {set_clause} WHERE id = ? AND user_id = ?',
+            [*updates.values(), payment_id, user_id]
+        )
+        conn.commit()
+        affected = cursor.rowcount > 0
+        conn.close()
+        return affected
+
     def get_subscription_payments(self, subscription_id: int, user_id: int, limit: int = 12) -> list:
         conn = self._connect()
         cursor = conn.cursor()
         cursor.execute('''
-            SELECT paid_at, amount, currency
+            SELECT id, paid_at, amount, currency
             FROM payment_history
             WHERE subscription_id = ? AND user_id = ?
             ORDER BY paid_at DESC

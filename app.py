@@ -400,6 +400,22 @@ def get_subscription(sub_id):
         return jsonify({'error': 'Not found'}), 404
     return jsonify({'subscription': sub})
 
+@app.route('/api/payments/<int:payment_id>', methods=['PUT'])
+@login_required
+def update_payment(payment_id):
+    data = request.get_json(force=True, silent=True) or {}
+    amount = data.get('amount')
+    paid_at = data.get('paid_at')
+    if amount is not None:
+        try:
+            amount = float(amount)
+        except (ValueError, TypeError):
+            return jsonify({'error': 'Invalid amount'}), 400
+    updated = db.update_payment(payment_id, g.current_user['id'], amount=amount, paid_at=paid_at)
+    if not updated:
+        return jsonify({'error': 'Not found'}), 404
+    return jsonify({'success': True})
+
 @app.route('/api/subscriptions/<int:sub_id>/payments', methods=['GET'])
 @login_required
 def get_subscription_payments(sub_id):
