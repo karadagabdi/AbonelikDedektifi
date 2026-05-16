@@ -584,6 +584,34 @@ class Database:
         conn.close()
         return result
 
+    def get_subscription_payments(self, subscription_id: int, user_id: int, limit: int = 12) -> list:
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT paid_at, amount, currency
+            FROM payment_history
+            WHERE subscription_id = ? AND user_id = ?
+            ORDER BY paid_at DESC
+            LIMIT ?
+        ''', (subscription_id, user_id, limit))
+        result = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return result
+
+    def get_previous_month_paid(self, user_id: int) -> float:
+        today = datetime.date.today()
+        prev_month = f"{today.year - 1}-12" if today.month == 1 else f"{today.year}-{today.month - 1:02d}"
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT COALESCE(SUM(amount), 0)
+            FROM payment_history
+            WHERE user_id = ? AND strftime('%Y-%m', paid_at) = ?
+        ''', (user_id, prev_month))
+        result = cursor.fetchone()
+        conn.close()
+        return result[0] or 0.0
+
     # -------------------------------------------------------------------------
     # NOTIFICATIONS
     # -------------------------------------------------------------------------
@@ -681,42 +709,152 @@ class Database:
     # -------------------------------------------------------------------------
 
     def seed_demo_data(self, user_id):
-        # Renewal dates: 3 are set in early May so process_due_renewals records them
-        # immediately on first dashboard load, showing a non-zero monthly spend.
-        # 3 are set to future dates this month / coming months (not yet paid).
         demo_subs = [
             {'name': 'Netflix Premium', 'description': '4K Ultra HD streaming', 'amount': 149.90,
              'currency': 'TRY', 'frequency': 'monthly', 'category': 'entertainment', 'status': 'active',
              'payment_method': 'card', 'renewal_date': '2026-05-03', 'icon': 'movie', 'color': '#e50914',
-             'notes': 'Family plan shared with 3 people'},
+             'notes': 'Aile planı, 3 kişiyle paylaşılıyor'},
             {'name': 'Spotify Family', 'description': 'Music streaming for family', 'amount': 59.99,
              'currency': 'TRY', 'frequency': 'monthly', 'category': 'music', 'status': 'active',
              'payment_method': 'card', 'renewal_date': '2026-05-07', 'icon': 'music_note', 'color': '#1db954',
-             'notes': '6 accounts included'},
+             'notes': '6 hesap dahil'},
             {'name': 'Adobe Creative Cloud', 'description': 'All apps plan', 'amount': 899.99,
              'currency': 'TRY', 'frequency': 'annual', 'category': 'software', 'status': 'active',
              'payment_method': 'card', 'renewal_date': '2026-08-20', 'icon': 'design_services', 'color': '#ff0000',
-             'notes': 'Photography + Design apps'},
+             'notes': 'Photography + Design uygulamaları'},
             {'name': 'iCloud+', 'description': '2TB storage plan', 'amount': 64.99,
              'currency': 'TRY', 'frequency': 'monthly', 'category': 'cloud', 'status': 'active',
              'payment_method': 'apple', 'renewal_date': '2026-05-10', 'icon': 'cloud', 'color': '#007aff',
-             'notes': 'Shared with family'},
-            {'name': 'YouTube Premium', 'description': 'Ad-free videos', 'amount': 79.99,
+             'notes': 'Aileyle paylaşılıyor'},
+            {'name': 'YouTube Premium', 'description': 'Ad-free videos & YouTube Music', 'amount': 79.99,
              'currency': 'TRY', 'frequency': 'monthly', 'category': 'entertainment', 'status': 'active',
              'payment_method': 'card', 'renewal_date': '2026-05-25', 'icon': 'play_circle', 'color': '#ff0000',
-             'notes': 'Includes YouTube Music'},
-            {'name': 'Notion Pro', 'description': 'Workspace tool', 'amount': 96.00,
+             'notes': 'YouTube Music dahil'},
+            {'name': 'Notion Pro', 'description': 'Kişisel çalışma alanı', 'amount': 96.00,
              'currency': 'USD', 'frequency': 'annual', 'category': 'software', 'status': 'active',
              'payment_method': 'card', 'renewal_date': '2026-11-10', 'icon': 'notes', 'color': '#000000',
-             'notes': 'Personal productivity'},
+             'notes': 'Kişisel verimlilik'},
+            # İptal edilmiş abonelik — durum filtresi örneği için
+            {'name': 'Hulu', 'description': 'US streaming platformu', 'amount': 39.99,
+             'currency': 'TRY', 'frequency': 'monthly', 'category': 'entertainment', 'status': 'cancelled',
+             'payment_method': 'card', 'renewal_date': '2026-04-15', 'icon': 'movie', 'color': '#3dbb61',
+             'notes': 'Türkiye\'de kullanılamıyor, iptal edildi'},
+            # Deneme aboneliği — durum filtresi örneği için
+            {'name': 'Scribd', 'description': 'eKitap & sesli kitap platformu', 'amount': 99.99,
+             'currency': 'TRY', 'frequency': 'monthly', 'category': 'other', 'status': 'trial',
+             'payment_method': 'card', 'renewal_date': '2026-05-20', 'trial_end_date': '2026-05-20',
+             'icon': 'book', 'color': '#ff6b35', 'notes': 'Ücretsiz deneme — 20 Mayıs\'ta bitiyor'},
         ]
-        for sub in demo_subs:
-            self.create_subscription(user_id, **sub)
 
+        sub_ids = []
+        for sub in demo_subs:
+            created = self.create_subscription(user_id, **sub)
+            sub_ids.append(created['id'])
+
+        netflix_id, spotify_id, adobe_id, icloud_id, youtube_id, notion_id, hulu_id, scribd_id = sub_ids
+
+        conn = self._connect()
+        cursor = conn.cursor()
+
+        # ── Geçmiş ödeme kayıtları ──────────────────────────────────────────
+
+        payments_by_sub = {
+            netflix_id: [
+                ('2025-09-03', 109.90, 'TRY'), ('2025-10-03', 109.90, 'TRY'),
+                ('2025-11-03', 109.90, 'TRY'), ('2025-12-03', 129.90, 'TRY'),
+                ('2026-01-03', 129.90, 'TRY'), ('2026-02-03', 129.90, 'TRY'),
+                ('2026-03-03', 149.90, 'TRY'), ('2026-04-03', 149.90, 'TRY'),
+            ],
+            spotify_id: [
+                ('2025-11-07', 49.99, 'TRY'), ('2025-12-07', 49.99, 'TRY'),
+                ('2026-01-07', 59.99, 'TRY'), ('2026-02-07', 59.99, 'TRY'),
+                ('2026-03-07', 59.99, 'TRY'), ('2026-04-07', 59.99, 'TRY'),
+            ],
+            adobe_id: [
+                ('2025-08-20', 699.99, 'TRY'),
+            ],
+            icloud_id: [
+                ('2026-01-10', 54.99, 'TRY'), ('2026-02-10', 54.99, 'TRY'),
+                ('2026-03-10', 64.99, 'TRY'), ('2026-04-10', 64.99, 'TRY'),
+            ],
+            youtube_id: [
+                ('2025-12-25', 59.99, 'TRY'), ('2026-01-25', 59.99, 'TRY'),
+                ('2026-02-25', 59.99, 'TRY'), ('2026-03-25', 79.99, 'TRY'),
+                ('2026-04-25', 79.99, 'TRY'),
+            ],
+            notion_id: [
+                ('2025-11-10', 84.00, 'USD'),
+            ],
+            hulu_id: [
+                ('2026-01-15', 39.99, 'TRY'), ('2026-02-15', 39.99, 'TRY'),
+                ('2026-03-15', 39.99, 'TRY'),
+            ],
+        }
+
+        for sub_id, records in payments_by_sub.items():
+            for paid_at, amount, currency in records:
+                cursor.execute(
+                    'INSERT INTO payment_history (user_id, subscription_id, amount, currency, paid_at) '
+                    'VALUES (?,?,?,?,?)',
+                    (user_id, sub_id, amount, currency, paid_at)
+                )
+
+        # ── Fiyat geçmişi ───────────────────────────────────────────────────
+        # create_subscription her abonelik için bir başlangıç kaydı ekler.
+        # Burada o kaydı günceller, ardından gerçek fiyat değişimlerini ekleriz.
+
+        price_changes = {
+            netflix_id: {
+                'initial': (109.90, '2025-09-01 00:00:00'),
+                'changes': [
+                    (109.90, 129.90, '2025-12-01 00:00:00'),
+                    (129.90, 149.90, '2026-03-01 00:00:00'),
+                ],
+            },
+            spotify_id: {
+                'initial': (49.99, '2025-11-01 00:00:00'),
+                'changes': [(49.99, 59.99, '2026-01-01 00:00:00')],
+            },
+            adobe_id: {
+                'initial': (699.99, '2025-08-20 00:00:00'),
+                'changes': [(699.99, 899.99, '2026-08-01 00:00:00')],
+            },
+            icloud_id: {
+                'initial': (54.99, '2026-01-10 00:00:00'),
+                'changes': [(54.99, 64.99, '2026-03-01 00:00:00')],
+            },
+            youtube_id: {
+                'initial': (59.99, '2025-12-25 00:00:00'),
+                'changes': [(59.99, 79.99, '2026-03-01 00:00:00')],
+            },
+            notion_id: {
+                'initial': (84.00, '2025-11-10 00:00:00'),
+                'changes': [(84.00, 96.00, '2026-11-01 00:00:00')],
+            },
+        }
+
+        for sub_id, data in price_changes.items():
+            init_amount, init_date = data['initial']
+            cursor.execute(
+                'UPDATE price_history SET new_amount=?, changed_at=? '
+                'WHERE subscription_id=? AND old_amount IS NULL',
+                (init_amount, init_date, sub_id)
+            )
+            for old_amt, new_amt, changed_at in data['changes']:
+                cursor.execute(
+                    'INSERT INTO price_history (subscription_id, old_amount, new_amount, changed_at) '
+                    'VALUES (?,?,?,?)',
+                    (sub_id, old_amt, new_amt, changed_at)
+                )
+
+        conn.commit()
+        conn.close()
+
+        # ── Bildirimler ─────────────────────────────────────────────────────
         for type_, title, message, sub_id in [
-            ('renewal', 'Netflix', '149 TL will be charged tomorrow', 1),
-            ('price_change', 'YouTube Premium', 'Price increased from 59.99 to 79.99', 5),
-            ('trial_ending', 'Scribd', 'Trial ends in 2 days. 99 TL will be charged if not cancelled.', None),
+            ('renewal',      'Netflix',          'Netflix bu ay yenilendi: ₺149.90', netflix_id),
+            ('price_change', 'YouTube Premium',  'Fiyat artışı: ₺59.99 → ₺79.99',  youtube_id),
+            ('trial_ending', 'Scribd',           'Deneme 20 Mayıs\'ta bitiyor. İptal etmezseniz ₺99.99 tahsil edilecek.', scribd_id),
         ]:
             self.create_notification(user_id, type_, title, message, sub_id)
 

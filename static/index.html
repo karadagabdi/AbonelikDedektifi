@@ -258,7 +258,7 @@
             </div>
         </header>
 
-        <main class="pt-20 px-6 max-w-md mx-auto space-y-6">
+        <main class="pt-20 px-6 max-w-md mx-auto space-y-6 pb-32">
             <section class="bg-surface-variant p-6 rounded-card relative overflow-hidden">
                 <div class="relative z-10">
                     <p class="text-label text-on-surface-variant/70 uppercase tracking-wider" data-i18n="monthly_spending">Monthly Spending</p>
@@ -387,11 +387,14 @@
             </div>
 
             <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2" id="category-filters">
-                <button class="px-4 py-2 rounded-chip bg-secondary text-on-secondary text-label whitespace-nowrap touch-feedback active" data-category="all">All</button>
-                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="entertainment">Entertainment</button>
-                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="software">Software</button>
-                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="music">Music</button>
-                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="cloud">Cloud</button>
+                <button class="px-4 py-2 rounded-chip bg-secondary text-on-secondary text-label whitespace-nowrap touch-feedback active" data-category="all" data-i18n="filter_all">Tümü</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="entertainment" data-i18n="category_entertainment">Eğlence</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="software" data-i18n="category_software">Yazılım</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="music" data-i18n="category_music">Müzik</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="cloud" data-i18n="category_cloud">Bulut</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="fitness" data-i18n="category_fitness">Fitness</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="gaming" data-i18n="category_gaming">Oyun</button>
+                <button class="px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-category="other" data-i18n="category_other">Diğer</button>
             </div>
 
             <div class="space-y-3" id="subscriptions-list"></div>
@@ -484,7 +487,7 @@
                     <label class="text-label text-on-surface-variant uppercase" data-i18n="payment_method">Payment Method</label>
                     <select id="sub-payment" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors appearance-none">
                         <option value="card">Credit Card</option>
-                        option value="bank">Bank Account</option>
+                        <option value="bank">Bank Account</option>
                         <option value="paypal">PayPal</option>
                         <option value="apple">Apple Pay</option>
                         <option value="google">Google Pay</option>

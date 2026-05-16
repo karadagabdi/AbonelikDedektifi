@@ -383,6 +383,7 @@ def get_stats():
     db.process_due_renewals(uid)
     return jsonify({
         'monthly_total': db.get_monthly_total(uid),
+        'previous_month_total': db.get_previous_month_paid(uid),
         'theoretical_monthly': db.get_theoretical_monthly(uid),
         'category_breakdown': db.get_category_breakdown(uid),
         'upcoming_renewals': len(db.get_upcoming_renewals(uid, 7)),
@@ -398,6 +399,16 @@ def get_subscription(sub_id):
     if not sub or sub['user_id'] != g.current_user['id']:
         return jsonify({'error': 'Not found'}), 404
     return jsonify({'subscription': sub})
+
+@app.route('/api/subscriptions/<int:sub_id>/payments', methods=['GET'])
+@login_required
+def get_subscription_payments(sub_id):
+    sub = db.get_subscription_by_id(sub_id)
+    if not sub or sub['user_id'] != g.current_user['id']:
+        return jsonify({'error': 'Not found'}), 404
+    payments = db.get_subscription_payments(sub_id, g.current_user['id'])
+    price_change_count = max(0, len(db.get_price_history(sub_id)) - 1)
+    return jsonify({'payments': payments, 'price_change_count': price_change_count})
 
 @app.route('/api/subscriptions/<int:sub_id>', methods=['PUT'])
 @login_required

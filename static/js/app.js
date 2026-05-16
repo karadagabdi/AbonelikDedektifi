@@ -531,11 +531,23 @@ const app = {
             AppState.subscriptions = subsResult.subscriptions || [];
 
             const monthlyTotal = statsResult.monthly_total || 0;
+            const prevMonthTotal = statsResult.previous_month_total || 0;
             const totalEl = document.getElementById('dashboard-total');
             if (totalEl) {
                 totalEl.textContent = AppState.language === 'tr'
                     ? `₺${monthlyTotal.toFixed(2)}`
                     : `$${monthlyTotal.toFixed(2)}`;
+            }
+
+            const trendEl = document.getElementById('dashboard-trend');
+            if (trendEl) {
+                if (prevMonthTotal === 0) {
+                    trendEl.textContent = AppState.language === 'tr' ? 'İlk ay' : 'First month';
+                } else {
+                    const pct = ((monthlyTotal - prevMonthTotal) / prevMonthTotal * 100).toFixed(1);
+                    const sign = pct >= 0 ? '+' : '';
+                    trendEl.textContent = `${sign}${pct}% ${TRANSLATIONS[AppState.language].vs_last_month}`;
+                }
             }
 
             const activeCountEl = document.getElementById('dashboard-active-count');
@@ -666,11 +678,11 @@ const app = {
             filtered = filtered.filter(s => s.category === AppState.filterCategory);
         }
 
-        if (AppState.filterFreqs && AppState.filterFreqs.length > 0 && !AppState.filterPayment) {
+        if (AppState.filterFreqs && AppState.filterFreqs.length > 0) {
             filtered = filtered.filter(s => AppState.filterFreqs.includes(s.frequency));
         }
 
-        if (AppState.filterMaxAmount && AppState.filterMaxAmount < Infinity && !AppState.filterPayment) {
+        if (AppState.filterMaxAmount < Infinity) {
             filtered = filtered.filter(s => s.amount <= AppState.filterMaxAmount);
         }
 
@@ -726,7 +738,7 @@ const app = {
         this.goToPage('details');
     },
 
-    renderDetails() {
+    async renderDetails() {
         const sub = AppState.currentSubscription;
         if (!sub) return;
 
@@ -735,7 +747,29 @@ const app = {
 
         const symbol = sub.currency === 'USD' ? '$' : '₺';
         const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
-        const totalSpent = amount * (sub.frequency === 'annual' ? 1 : 12);
+        const t = TRANSLATIONS[AppState.language];
+
+        let payments = [];
+        let priceChangeCount = 0;
+        try {
+            const result = await API.get(`/subscriptions/${sub.id}/payments`);
+            payments = result.payments || [];
+            priceChangeCount = result.price_change_count || 0;
+        } catch (e) {}
+
+        const totalSpent = payments.reduce((sum, p) => sum + p.amount, 0);
+
+        const paymentRows = payments.length === 0
+            ? `<p class="text-body text-on-surface-variant text-center py-4 opacity-60">${AppState.language === 'tr' ? 'Henüz ödeme kaydı yok' : 'No payment records yet'}</p>`
+            : payments.slice(0, 6).map(p => `
+                <div class="flex justify-between items-center py-2.5 border-b border-outline-variant/20 last:border-0">
+                    <div class="flex items-center gap-2">
+                        <span class="material-symbols-outlined text-success" style="font-size:16px; font-variation-settings:'FILL' 1;">check_circle</span>
+                        <span class="text-body text-on-surface-variant">${p.paid_at}</span>
+                    </div>
+                    <span class="text-title text-primary">${p.currency === 'USD' ? '$' : '₺'}${p.amount.toFixed(2)}</span>
+                </div>
+            `).join('');
 
         container.innerHTML = `
             <section class="flex flex-col items-center text-center">
@@ -745,64 +779,51 @@ const app = {
                 <h2 class="text-display text-primary mb-1">${sub.name}</h2>
                 <div class="flex items-baseline gap-2">
                     <span class="text-[28px] leading-none font-bold text-primary">${symbol}${amount.toFixed(2)}</span>
-                    <span class="text-label text-on-surface-variant">/ ${TRANSLATIONS[AppState.language][sub.frequency]}</span>
+                    <span class="text-label text-on-surface-variant">/ ${t[sub.frequency] || sub.frequency}</span>
                 </div>
                 <p class="text-body text-on-surface-variant mt-2">
-                    ${TRANSLATIONS[AppState.language].next_payment}: <span class="text-title text-primary">${sub.renewal_date}</span>
+                    ${t.next_payment}: <span class="text-title text-primary">${sub.renewal_date}</span>
                 </p>
-            </section>
-
-            <section class="bg-surface-variant rounded-card p-5 shadow-card">
-                <div class="flex justify-between items-center mb-4">
-                    <h3 class="text-title text-primary">${TRANSLATIONS[AppState.language].spending_trend}</h3>
-                    <span class="text-label text-secondary bg-secondary/10 px-2 py-1 rounded-chip">12 MONTHS</span>
-                </div>
-                <div class="relative h-32 w-full">
-                    <div class="absolute inset-0 bezier-graph bg-gradient-to-t from-primary/5 to-primary/20 rounded-lg"></div>
-                    <svg class="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 100 100">
-                        <path d="M0 80 Q 5 75, 10 75 T 20 78 T 30 60 T 40 62 T 50 45 T 60 48 T 70 30 T 80 32 T 90 10 T 100 12"
-                              fill="none" stroke="var(--primary)" stroke-width="2" vector-effect="non-scaling-stroke"/>
-                        <circle cx="30" cy="60" r="3" fill="var(--secondary)"/>
-                        <circle cx="70" cy="30" r="3" fill="var(--secondary)"/>
-                        <circle cx="90" cy="10" r="3" fill="var(--secondary)"/>
-                    </svg>
-                </div>
-                <div class="flex justify-between mt-4">
-                    <span class="text-micro text-on-surface-variant">MAY '25</span>
-                    <span class="text-micro text-on-surface-variant">NOV '25</span>
-                    <span class="text-micro text-on-surface-variant">APR '26</span>
-                </div>
+                ${sub.notes ? `<p class="text-small text-on-surface-variant/60 mt-2 italic">${sub.notes}</p>` : ''}
             </section>
 
             <div class="grid grid-cols-2 gap-4">
                 <div class="bg-surface-variant rounded-card p-4 shadow-card">
                     <div class="flex items-center gap-2 mb-2">
-                        <span class="material-symbols-outlined text-secondary text-sm">trending_up</span>
-                        <span class="text-label text-on-surface-variant">${TRANSLATIONS[AppState.language].price_history}</span>
+                        <span class="material-symbols-outlined text-secondary" style="font-size:18px">trending_up</span>
+                        <span class="text-label text-on-surface-variant">${t.price_history}</span>
                     </div>
                     <div>
-                        <span class="text-headline text-primary">3x</span>
-                        <span class="text-small text-on-surface-variant block">${TRANSLATIONS[AppState.language].price_increased}</span>
+                        <span class="text-headline text-primary">${priceChangeCount}x</span>
+                        <span class="text-small text-on-surface-variant block">${t.price_increased}</span>
                     </div>
                 </div>
                 <div class="bg-surface-variant rounded-card p-4 shadow-card">
                     <div class="flex items-center gap-2 mb-2">
-                        <span class="material-symbols-outlined text-primary text-sm">payments</span>
-                        <span class="text-label text-on-surface-variant">${TRANSLATIONS[AppState.language].total_spent}</span>
+                        <span class="material-symbols-outlined text-primary" style="font-size:18px">payments</span>
+                        <span class="text-label text-on-surface-variant">${t.total_spent}</span>
                     </div>
                     <div>
                         <span class="text-headline text-primary">${symbol}${totalSpent.toFixed(0)}</span>
-                        <span class="text-small text-on-surface-variant block">${TRANSLATIONS[AppState.language].since_start}</span>
+                        <span class="text-small text-on-surface-variant block">${t.since_start}</span>
                     </div>
                 </div>
             </div>
 
-            <div class="space-y-3">
+            <section class="bg-surface-variant rounded-card p-5">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-title text-primary">${AppState.language === 'tr' ? 'Ödeme Geçmişi' : 'Payment History'}</h3>
+                    <span class="text-label text-secondary bg-secondary/10 px-2 py-1 rounded-chip">${payments.length} ${AppState.language === 'tr' ? 'ödeme' : 'payments'}</span>
+                </div>
+                <div>${paymentRows}</div>
+            </section>
+
+            <div class="space-y-3 pb-4">
                 <button onclick="app.setCancelReminder(${sub.id})" class="w-full py-4 rounded-button border-2 border-secondary text-secondary font-headline hover:bg-secondary hover:text-on-secondary transition-all touch-feedback">
-                    ${TRANSLATIONS[AppState.language].cancel_reminder}
+                    ${t.cancel_reminder}
                 </button>
                 <button onclick="app.showDeleteModal(${sub.id})" class="w-full py-3 rounded-button border border-error text-error font-title hover:bg-error hover:text-on-error transition-all touch-feedback">
-                    ${TRANSLATIONS[AppState.language].delete}
+                    ${t.delete}
                 </button>
             </div>
         `;
@@ -1066,6 +1087,14 @@ const app = {
         try {
             const result = await API.get('/user/settings');
             AppState.settings = result.settings || {};
+
+            const s = AppState.settings;
+            const renewalCb = document.getElementById('notif-renewal');
+            if (renewalCb) renewalCb.checked = !!s.renewal_reminders;
+            const priceCb = document.getElementById('notif-price');
+            if (priceCb) priceCb.checked = !!s.price_alerts;
+            const budgetCb = document.getElementById('notif-budget');
+            if (budgetCb) budgetCb.checked = !!s.budget_alerts;
         } catch (error) {
             console.error('Failed to load settings:', error);
         }
@@ -1190,6 +1219,7 @@ const app = {
     },
 
     applyFilters() {
+        AppState.filterPayment = null;
         AppState.filterStatuses = [...document.querySelectorAll('.filter-status:checked')].map(cb => cb.value);
         AppState.filterFreqs = [...document.querySelectorAll('.filter-freq:checked')].map(cb => cb.value);
         AppState.filterSort = document.getElementById('filter-sort').value;
@@ -1197,6 +1227,7 @@ const app = {
         AppState.filterMaxAmount = maxVal >= 2000 ? Infinity : maxVal;
         document.getElementById('filter-modal').classList.remove('active');
         document.body.style.overflow = '';
+        this._syncPaymentFilterChips();
         this.renderSubscriptionsList();
     },
 
