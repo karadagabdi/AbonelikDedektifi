@@ -40,7 +40,7 @@ const TRANSLATIONS = {
         home: "Ana Sayfa", subs: "Abonelikler", alerts: "Bildirimler", profile: "Profil",
         settings: "Ayarlar", add_sub: "Abonelik Ekle", cancel_reminder: "İptal Hatırlatıcısı",
         price_history: "Fiyat Geçmişi", total_spent: "Toplam Harcama", next_payment: "Sonraki Ödeme",
-        monthly: "Aylık", annual: "Yıllık", weekly: "Haftalık", trial: "Deneme", cancelled: "İptal Edildi",
+        monthly: "Aylık", annual: "Yıllık", weekly: "Haftalık", daily: "Günlük", trial: "Deneme", cancelled: "İptal Edildi",
         scan_email: "E-posta Tara", upload_statement: "Banka Ekstresi Yükle", connect_gmail: "Gmail'e Bağlan",
         notifications: "Bildirimler", pending: "Bekleyen", this_month: "Bu Ay", history: "Geçmiş",
         language: "Dil", theme: "Tema", dark: "Koyu", light: "Açık", turkish: "Türkçe", english: "English",
@@ -91,7 +91,7 @@ const TRANSLATIONS = {
         home: "Home", subs: "Subs", alerts: "Alerts", profile: "Profile", settings: "Settings",
         add_sub: "Add Subscription", cancel_reminder: "Cancel Reminder", price_history: "Price History",
         total_spent: "Total Spent", next_payment: "Next Payment", monthly: "Monthly", annual: "Annual",
-        weekly: "Weekly", trial: "Trial", cancelled: "Cancelled", scan_email: "Scan Email",
+        weekly: "Weekly", daily: "Daily", trial: "Trial", cancelled: "Cancelled", scan_email: "Scan Email",
         upload_statement: "Upload Statement", connect_gmail: "Connect Gmail",
         notifications: "Notifications", pending: "Pending", this_month: "This Month", history: "History",
         language: "Language", theme: "Theme", dark: "Dark", light: "Light", turkish: "Turkish",
@@ -583,10 +583,10 @@ const app = {
     },
 
     createRecentPaidCard(sub, index = 0) {
-        const isAnnual = sub.frequency === 'annual';
+        const t = TRANSLATIONS[AppState.language];
+        const freqLabel = t[sub.frequency] || sub.frequency;
         const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
         const symbol = sub.currency === 'USD' ? '$' : '₺';
-        const t = TRANSLATIONS[AppState.language];
         const paidLabel = sub.paid_at
             ? `${t.paid_on} ${sub.paid_at}`
             : t.renews_on + ' ' + sub.renewal_date;
@@ -604,7 +604,7 @@ const app = {
                 <div class="text-right shrink-0">
                     <p class="text-title text-primary">${symbol}${amount.toFixed(2)}</p>
                     <span class="inline-block px-2 py-0.5 rounded-chip bg-secondary/10 text-secondary text-micro uppercase">
-                        ${isAnnual ? t.annual : t.monthly}
+                        ${freqLabel}
                     </span>
                 </div>
             </div>
@@ -612,7 +612,6 @@ const app = {
     },
 
     createSubscriptionCard(sub, index = 0) {
-        const isAnnual = sub.frequency === 'annual';
         const freqLabel = TRANSLATIONS[AppState.language][sub.frequency] || sub.frequency;
         const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
         const symbol = sub.currency === 'USD' ? '$' : '₺';
@@ -633,7 +632,7 @@ const app = {
                 <div class="text-right shrink-0">
                     <p class="text-title text-primary">${symbol}${amount.toFixed(2)}</p>
                     <span class="inline-block px-2 py-0.5 rounded-chip bg-secondary/10 text-secondary text-micro uppercase">
-                        ${isAnnual ? TRANSLATIONS[AppState.language].annual : TRANSLATIONS[AppState.language].monthly}
+                        ${freqLabel}
                     </span>
                 </div>
             </div>
