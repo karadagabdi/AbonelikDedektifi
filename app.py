@@ -438,6 +438,14 @@ def get_notifications():
     unread_only = request.args.get('unread', 'false').lower() == 'true'
     return jsonify({'notifications': db.get_user_notifications(g.current_user['id'], unread_only)})
 
+@app.route('/api/notifications/<int:notif_id>', methods=['DELETE'])
+@login_required
+def delete_notification(notif_id):
+    deleted = db.delete_notification(notif_id, g.current_user['id'])
+    if not deleted:
+        return jsonify({'error': 'Not found'}), 404
+    return jsonify({'success': True})
+
 @app.route('/api/notifications/<int:notif_id>/read', methods=['POST'])
 @login_required
 def mark_read(notif_id):
