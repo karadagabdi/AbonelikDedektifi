@@ -148,6 +148,7 @@ const AppState = {
     settings: {},
     currentSubscription: null,
     deleteTarget: null,
+    editingPaymentId: null,
     filterCategory: 'all',
     filterPayment: null,
     filterStatuses: ['active'],
@@ -619,6 +620,7 @@ const app = {
         return `
             <div class="bg-surface-variant p-4 rounded-card flex items-center gap-4 touch-feedback animate-fade-in"
                  style="animation-delay: ${index * 0.05}s"
+                 data-amount="${sub.amount}" data-currency="${sub.currency}"
                  onclick="app.viewSubscription(${sub.id})">
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style="background: ${sub.color}20">
                     <span class="material-symbols-outlined" style="color: ${sub.color}; font-variation-settings: 'FILL' 1;">${sub.icon}</span>
@@ -704,10 +706,37 @@ const app = {
                     <p class="text-body text-on-surface-variant">${TRANSLATIONS[AppState.language].no_subs}</p>
                 </div>
             `;
+            this.calculateVisibleTotal();
             return;
         }
 
         list.innerHTML = filtered.map((sub, i) => this.createSubscriptionCard(sub, i)).join('');
+        this.calculateVisibleTotal();
+    },
+
+    calculateVisibleTotal() {
+        const bar = document.getElementById('visible-total-bar');
+        const totalLabel = document.getElementById('visible-total-label');
+        const countLabel = document.getElementById('visible-count-label');
+        if (!bar || !totalLabel || !countLabel) return;
+
+        const cards = document.querySelectorAll('#subscriptions-list [data-amount]');
+        if (cards.length === 0) {
+            bar.classList.add('hidden');
+            return;
+        }
+
+        let total = 0;
+        cards.forEach(card => {
+            const raw = parseFloat(card.dataset.amount) || 0;
+            const currency = card.dataset.currency || 'TRY';
+            total += (currency === 'USD' && AppState.language === 'tr') ? raw * 32 : raw;
+        });
+
+        const isTr = AppState.language === 'tr';
+        countLabel.textContent = isTr ? `${cards.length} abonelik` : `${cards.length} subscriptions`;
+        totalLabel.textContent = (isTr ? 'Listelenen Toplam: ' : 'Listed Total: ') + '₺' + total.toFixed(2);
+        bar.classList.remove('hidden');
     },
 
     setPaymentFilter(filter) {
@@ -766,7 +795,12 @@ const app = {
                         <span class="material-symbols-outlined text-success" style="font-size:16px; font-variation-settings:'FILL' 1;">check_circle</span>
                         <span class="text-body text-on-surface-variant">${p.paid_at}</span>
                     </div>
-                    <span class="text-title text-primary">${p.currency === 'USD' ? '$' : '₺'}${p.amount.toFixed(2)}</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-title text-primary">${p.currency === 'USD' ? '$' : '₺'}${p.amount.toFixed(2)}</span>
+                        <button onclick="app.editPayment(${p.id}, ${p.amount}, '${p.paid_at}', '${p.currency}')" class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-surface transition-colors touch-feedback opacity-50 hover:opacity-100" title="${AppState.language === 'tr' ? 'Düzenle' : 'Edit'}">
+                            <span class="material-symbols-outlined text-on-surface-variant" style="font-size:14px">edit</span>
+                        </button>
+                    </div>
                 </div>
             `).join('');
 
@@ -783,6 +817,12 @@ const app = {
                 <p class="text-body text-on-surface-variant mt-2">
                     ${t.next_payment}: <span class="text-title text-primary">${sub.renewal_date}</span>
                 </p>
+                ${sub.next_amount ? `
+                <div class="mt-2 inline-flex items-center gap-1.5 bg-secondary/10 text-secondary px-3 py-1.5 rounded-chip text-small font-semibold">
+                    <span class="material-symbols-outlined" style="font-size:13px">schedule</span>
+                    ${AppState.language === 'tr' ? 'Planlanmış zam' : 'Scheduled price'}: ${sub.currency === 'USD' ? '$' : '₺'}${Number(sub.next_amount).toFixed(2)}
+                    ${sub.next_amount_effective_date ? `<span class="opacity-70">— ${sub.next_amount_effective_date}</span>` : ''}
+                </div>` : ''}
                 ${sub.notes ? `<p class="text-small text-on-surface-variant/60 mt-2 italic">${sub.notes}</p>` : ''}
             </section>
 
@@ -852,6 +892,11 @@ const app = {
         });
         document.getElementById('sub-frequency').value = sub.frequency;
 
+        const scheduledSection = document.getElementById('scheduled-price-section');
+        if (scheduledSection) scheduledSection.classList.remove('hidden');
+        document.getElementById('sub-next-amount').value = sub.next_amount != null ? sub.next_amount : '';
+        document.getElementById('sub-next-amount-date').value = sub.next_amount_effective_date || '';
+
         document.getElementById('add-page-title').textContent = TRANSLATIONS[AppState.language].edit;
         this.goToPage('add');
     },
@@ -884,6 +929,13 @@ const app = {
             color: this.getColorForCategory(document.getElementById('sub-category').value),
         };
 
+        if (id) {
+            const nextAmountVal = document.getElementById('sub-next-amount')?.value.trim();
+            const nextDateVal = document.getElementById('sub-next-amount-date')?.value.trim();
+            sub.next_amount = nextAmountVal ? parseFloat(nextAmountVal) : null;
+            sub.next_amount_effective_date = nextDateVal || null;
+        }
+
         try {
             if (id) {
                 await API.put(`/subscriptions/${id}`, sub);
@@ -911,6 +963,12 @@ const app = {
         const monthlyBtn = document.querySelector('[data-freq="monthly"]');
         if (monthlyBtn) monthlyBtn.classList.add('bg-secondary', 'text-on-secondary', 'border-secondary');
         document.getElementById('sub-frequency').value = 'monthly';
+        const scheduledSection = document.getElementById('scheduled-price-section');
+        if (scheduledSection) scheduledSection.classList.add('hidden');
+        const nextAmountEl = document.getElementById('sub-next-amount');
+        const nextDateEl = document.getElementById('sub-next-amount-date');
+        if (nextAmountEl) nextAmountEl.value = '';
+        if (nextDateEl) nextDateEl.value = '';
     },
 
     getIconForCategory(cat) {
@@ -949,6 +1007,51 @@ const app = {
 
         this.closeDeleteModal();
         this.goToPage('subscriptions');
+    },
+
+    // --- Payment Edit ---
+    editPayment(id, amount, paidAt, currency) {
+        AppState.editingPaymentId = id;
+        document.getElementById('edit-payment-id').value = id;
+        document.getElementById('edit-payment-amount').value = amount;
+        document.getElementById('edit-payment-date').value = paidAt;
+        document.getElementById('payment-edit-modal').classList.add('active');
+        document.body.style.overflow = 'hidden';
+    },
+
+    closePaymentModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        document.getElementById('payment-edit-modal').classList.remove('active');
+        document.body.style.overflow = '';
+        AppState.editingPaymentId = null;
+    },
+
+    async savePaymentEdit() {
+        const id = document.getElementById('edit-payment-id').value;
+        const amountStr = document.getElementById('edit-payment-amount').value.trim();
+        const paidAt = document.getElementById('edit-payment-date').value.trim();
+        const amount = parseFloat(amountStr);
+
+        if (!id || isNaN(amount) || amount <= 0 || !paidAt) {
+            this.showToast(AppState.language === 'tr' ? 'Lütfen geçerli tutar ve tarih girin' : 'Please enter a valid amount and date');
+            return;
+        }
+
+        try {
+            await API.put(`/payments/${id}`, { amount, paid_at: paidAt });
+            this.showToast(AppState.language === 'tr' ? 'Ödeme güncellendi' : 'Payment updated');
+            this.closePaymentModal();
+            await this.renderDetails();
+        } catch (error) {
+            this.showToast(error.message || TRANSLATIONS[AppState.language].error_occurred);
+        }
+    },
+
+    clearScheduledPrice() {
+        const nextAmountEl = document.getElementById('sub-next-amount');
+        const nextDateEl = document.getElementById('sub-next-amount-date');
+        if (nextAmountEl) nextAmountEl.value = '';
+        if (nextDateEl) nextDateEl.value = '';
     },
 
     // --- Notifications ---
