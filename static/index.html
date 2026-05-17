@@ -492,7 +492,7 @@
 
                 <div class="space-y-2">
                     <label class="text-label text-on-surface-variant uppercase" data-i18n="renewal_date">Renewal Date</label>
-                    <input type="date" id="sub-renewal-date" required class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
+                    <input type="text" id="sub-renewal-date" required placeholder="GG/AA/YYYY" maxlength="10" oninput="app.autoFormatDate(this)" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                 </div>
 
                 <div class="space-y-2">
@@ -529,7 +529,7 @@
                             </div>
                             <div class="space-y-1.5">
                                 <label class="text-label text-on-surface-variant uppercase">Geçerlilik Tarihi</label>
-                                <input type="date" id="sub-next-amount-date"
+                                <input type="text" id="sub-next-amount-date" placeholder="GG/AA/YYYY" maxlength="10" oninput="app.autoFormatDate(this)"
                                        class="w-full px-3 py-2.5 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                             </div>
                         </div>
@@ -827,7 +827,7 @@
                 </div>
                 <div class="space-y-1.5">
                     <label class="text-label text-on-surface-variant uppercase">Ödeme Tarihi</label>
-                    <input type="date" id="edit-payment-date"
+                    <input type="text" id="edit-payment-date" placeholder="GG/AA/YYYY" maxlength="10" oninput="app.autoFormatDate(this)"
                            class="w-full px-4 py-3 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                 </div>
             </div>

@@ -589,8 +589,8 @@ const app = {
         const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
         const symbol = sub.currency === 'USD' ? '$' : '₺';
         const paidLabel = sub.paid_at
-            ? `${t.paid_on} ${sub.paid_at}`
-            : t.renews_on + ' ' + sub.renewal_date;
+            ? `${t.paid_on} ${this.isoToDisplay(sub.paid_at)}`
+            : t.renews_on + ' ' + this.isoToDisplay(sub.renewal_date);
         return `
             <div class="bg-surface-variant p-4 rounded-card flex items-center gap-4 touch-feedback animate-fade-in"
                  style="animation-delay: ${index * 0.05}s"
@@ -628,7 +628,7 @@ const app = {
                 <div class="flex-1 min-w-0">
                     <h4 class="text-title text-primary truncate">${sub.name}</h4>
                     <p class="text-small text-on-surface-variant/60">
-                        ${TRANSLATIONS[AppState.language].renews_on} ${sub.renewal_date}
+                        ${TRANSLATIONS[AppState.language].renews_on} ${this.isoToDisplay(sub.renewal_date)}
                     </p>
                 </div>
                 <div class="text-right shrink-0">
@@ -793,7 +793,7 @@ const app = {
                 <div class="flex justify-between items-center py-2.5 border-b border-outline-variant/20 last:border-0">
                     <div class="flex items-center gap-2">
                         <span class="material-symbols-outlined text-success" style="font-size:16px; font-variation-settings:'FILL' 1;">check_circle</span>
-                        <span class="text-body text-on-surface-variant">${p.paid_at}</span>
+                        <span class="text-body text-on-surface-variant">${this.isoToDisplay(p.paid_at)}</span>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <span class="text-title text-primary">${p.currency === 'USD' ? '$' : '₺'}${p.amount.toFixed(2)}</span>
@@ -815,13 +815,13 @@ const app = {
                     <span class="text-label text-on-surface-variant">/ ${t[sub.frequency] || sub.frequency}</span>
                 </div>
                 <p class="text-body text-on-surface-variant mt-2">
-                    ${t.next_payment}: <span class="text-title text-primary">${sub.renewal_date}</span>
+                    ${t.next_payment}: <span class="text-title text-primary">${this.isoToDisplay(sub.renewal_date)}</span>
                 </p>
                 ${sub.next_amount ? `
                 <div class="mt-2 inline-flex items-center gap-1.5 bg-secondary/10 text-secondary px-3 py-1.5 rounded-chip text-small font-semibold">
                     <span class="material-symbols-outlined" style="font-size:13px">schedule</span>
                     ${AppState.language === 'tr' ? 'Planlanmış zam' : 'Scheduled price'}: ${sub.currency === 'USD' ? '$' : '₺'}${Number(sub.next_amount).toFixed(2)}
-                    ${sub.next_amount_effective_date ? `<span class="opacity-70">— ${sub.next_amount_effective_date}</span>` : ''}
+                    ${sub.next_amount_effective_date ? `<span class="opacity-70">— ${this.isoToDisplay(sub.next_amount_effective_date)}</span>` : ''}
                 </div>` : ''}
                 ${sub.notes ? `<p class="text-small text-on-surface-variant/60 mt-2 italic">${sub.notes}</p>` : ''}
             </section>
@@ -877,7 +877,7 @@ const app = {
         document.getElementById('sub-amount').value = sub.amount;
         document.getElementById('sub-currency').value = sub.currency;
         document.getElementById('sub-category').value = sub.category;
-        document.getElementById('sub-renewal-date').value = sub.renewal_date;
+        document.getElementById('sub-renewal-date').value = this.isoToDisplay(sub.renewal_date);
         document.getElementById('sub-payment').value = sub.payment_method;
         document.getElementById('sub-notes').value = sub.notes || '';
 
@@ -895,7 +895,7 @@ const app = {
         const scheduledSection = document.getElementById('scheduled-price-section');
         if (scheduledSection) scheduledSection.classList.remove('hidden');
         document.getElementById('sub-next-amount').value = sub.next_amount != null ? sub.next_amount : '';
-        document.getElementById('sub-next-amount-date').value = sub.next_amount_effective_date || '';
+        document.getElementById('sub-next-amount-date').value = sub.next_amount_effective_date ? this.isoToDisplay(sub.next_amount_effective_date) : '';
 
         document.getElementById('add-page-title').textContent = TRANSLATIONS[AppState.language].edit;
         this.goToPage('add');
@@ -922,7 +922,7 @@ const app = {
             currency: document.getElementById('sub-currency').value,
             category: document.getElementById('sub-category').value,
             frequency: document.getElementById('sub-frequency').value,
-            renewal_date: document.getElementById('sub-renewal-date').value,
+            renewal_date: this.displayToIso(document.getElementById('sub-renewal-date').value),
             payment_method: document.getElementById('sub-payment').value,
             notes: document.getElementById('sub-notes').value,
             icon: this.getIconForCategory(document.getElementById('sub-category').value),
@@ -933,7 +933,7 @@ const app = {
             const nextAmountVal = document.getElementById('sub-next-amount')?.value.trim();
             const nextDateVal = document.getElementById('sub-next-amount-date')?.value.trim();
             sub.next_amount = nextAmountVal ? parseFloat(nextAmountVal) : null;
-            sub.next_amount_effective_date = nextDateVal || null;
+            sub.next_amount_effective_date = nextDateVal ? this.displayToIso(nextDateVal) : null;
         }
 
         try {
@@ -1014,7 +1014,7 @@ const app = {
         AppState.editingPaymentId = id;
         document.getElementById('edit-payment-id').value = id;
         document.getElementById('edit-payment-amount').value = amount;
-        document.getElementById('edit-payment-date').value = paidAt;
+        document.getElementById('edit-payment-date').value = this.isoToDisplay(paidAt);
         document.getElementById('payment-edit-modal').classList.add('active');
         document.body.style.overflow = 'hidden';
     },
@@ -1029,10 +1029,11 @@ const app = {
     async savePaymentEdit() {
         const id = document.getElementById('edit-payment-id').value;
         const amountStr = document.getElementById('edit-payment-amount').value.trim();
-        const paidAt = document.getElementById('edit-payment-date').value.trim();
+        const paidAtDisplay = document.getElementById('edit-payment-date').value.trim();
+        const paidAt = this.displayToIso(paidAtDisplay);
         const amount = parseFloat(amountStr);
 
-        if (!id || isNaN(amount) || amount <= 0 || !paidAt) {
+        if (!id || isNaN(amount) || amount <= 0 || !paidAtDisplay) {
             this.showToast(AppState.language === 'tr' ? 'Lütfen geçerli tutar ve tarih girin' : 'Please enter a valid amount and date');
             return;
         }
@@ -1418,6 +1419,30 @@ const app = {
         }, duration);
     },
 
+    isoToDisplay(isoStr) {
+        if (!isoStr) return '';
+        const s = String(isoStr).slice(0, 10);
+        const parts = s.split('-');
+        if (parts.length !== 3) return s;
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    },
+
+    displayToIso(displayStr) {
+        if (!displayStr) return '';
+        const s = String(displayStr).trim();
+        const parts = s.split('/');
+        if (parts.length !== 3) return s;
+        return `${parts[2]}-${parts[1]}-${parts[0]}`;
+    },
+
+    autoFormatDate(input) {
+        let v = input.value.replace(/\D/g, '');
+        if (v.length > 8) v = v.slice(0, 8);
+        if (v.length > 4) v = v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4);
+        else if (v.length > 2) v = v.slice(0, 2) + '/' + v.slice(2);
+        input.value = v;
+    },
+
     formatDate(dateStr) {
         const date = new Date(dateStr);
         const now = new Date();
@@ -1427,7 +1452,9 @@ const app = {
         if (diff === 1) return '1 ' + TRANSLATIONS[AppState.language].days_ago;
         if (diff < 7) return diff + ' ' + TRANSLATIONS[AppState.language].days_ago;
         if (diff < 30) return Math.floor(diff / 7) + 'w ago';
-        return date.toLocaleDateString(AppState.language === 'tr' ? 'tr-TR' : 'en-US');
+        const d = String(date.getDate()).padStart(2, '0');
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        return `${d}/${m}/${date.getFullYear()}`;
     },
 
     setCancelReminder(id) {
@@ -1631,7 +1658,9 @@ const app = {
             if (lastScanLabel) {
                 if (status.last_scan_at) {
                     const d = new Date(status.last_scan_at);
-                    lastScanLabel.textContent = `Son tarama: ${d.toLocaleDateString('tr-TR')} ${d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+                    const day = String(d.getDate()).padStart(2, '0');
+                    const mon = String(d.getMonth() + 1).padStart(2, '0');
+                    lastScanLabel.textContent = `Son tarama: ${day}/${mon}/${d.getFullYear()} ${d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
                 } else {
                     lastScanLabel.textContent = 'Henüz taranmadı';
                 }
@@ -1682,7 +1711,9 @@ const app = {
             const lastScanLabel = document.getElementById('gmail-last-scan-label');
             if (lastScanLabel) {
                 const now = new Date();
-                lastScanLabel.textContent = `Son tarama: ${now.toLocaleDateString('tr-TR')} ${now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+                const nd = String(now.getDate()).padStart(2, '0');
+                const nm = String(now.getMonth() + 1).padStart(2, '0');
+                lastScanLabel.textContent = `Son tarama: ${nd}/${nm}/${now.getFullYear()} ${now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
             }
 
             if (result.new_detections > 0) {
