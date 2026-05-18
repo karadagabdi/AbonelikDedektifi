@@ -418,6 +418,17 @@ def update_payment(payment_id):
             amount = float(amount)
         except (ValueError, TypeError):
             return jsonify({'error': 'Invalid amount'}), 400
+    payment_row = db.get_payment_with_subscription(payment_id, g.current_user['id'])
+    if not payment_row:
+        return jsonify({'error': 'Not found'}), 404
+    if paid_at is not None:
+        try:
+            paid_date = datetime.date.fromisoformat(paid_at)
+        except (ValueError, TypeError):
+            return jsonify({'error': 'Invalid paid_at date'}), 400
+        if db.has_payment_in_period(payment_row['subscription_id'], payment_row['frequency'],
+                                    paid_date, exclude_payment_id=payment_id):
+            return jsonify({'error': 'Bu dönem için zaten bir ödeme kaydı var.'}), 409
     updated = db.update_payment(payment_id, g.current_user['id'], amount=amount, paid_at=paid_at)
     if not updated:
         return jsonify({'error': 'Not found'}), 404
@@ -429,7 +440,7 @@ def get_subscription_payments(sub_id):
     sub = db.get_subscription_by_id(sub_id)
     if not sub or sub['user_id'] != g.current_user['id']:
         return jsonify({'error': 'Not found'}), 404
-    payments = db.get_subscription_payments(sub_id, g.current_user['id'])
+    payments = db.get_subscription_payments(sub_id, g.current_user['id'], sub.get('frequency'))
     price_change_count = max(0, len(db.get_price_history(sub_id)) - 1)
     return jsonify({'payments': payments, 'price_change_count': price_change_count})
 

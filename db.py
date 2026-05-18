@@ -486,17 +486,43 @@ class Database:
         conn.close()
         return result[0] or 0.0
 
-    def _has_payment_this_month(self, subscription_id: int, month_str: str) -> bool:
-        """True if a payment record exists for this subscription in the given YYYY-MM month."""
+    @staticmethod
+    def _period_bounds(target_date: datetime.date, frequency: str) -> tuple[datetime.date, datetime.date]:
+        if frequency == 'daily':
+            return target_date, target_date
+        if frequency == 'weekly':
+            week_start = target_date - datetime.timedelta(days=target_date.weekday())
+            return week_start, week_start + datetime.timedelta(days=6)
+        if frequency == 'annual':
+            year_start = target_date.replace(month=1, day=1)
+            year_end = target_date.replace(month=12, day=31)
+            return year_start, year_end
+        month_start = target_date.replace(day=1)
+        last_day = calendar.monthrange(target_date.year, target_date.month)[1]
+        month_end = target_date.replace(day=last_day)
+        return month_start, month_end
+
+    def _has_payment_in_period(self, subscription_id: int, frequency: str,
+                               target_date: datetime.date, exclude_payment_id: int | None = None) -> bool:
+        period_start, period_end = self._period_bounds(target_date, frequency)
         conn = self._connect()
         cursor = conn.cursor()
-        cursor.execute('''
+        query = '''
             SELECT id FROM payment_history
-            WHERE subscription_id = ? AND strftime('%Y-%m', paid_at) = ?
-        ''', (subscription_id, month_str))
+            WHERE subscription_id = ? AND paid_at >= ? AND paid_at <= ?
+        '''
+        params = [subscription_id, period_start.isoformat(), period_end.isoformat()]
+        if exclude_payment_id is not None:
+            query += ' AND id != ?'
+            params.append(exclude_payment_id)
+        cursor.execute(query, params)
         row = cursor.fetchone()
         conn.close()
         return row is not None
+
+    def has_payment_in_period(self, subscription_id: int, frequency: str,
+                              target_date: datetime.date, exclude_payment_id: int | None = None) -> bool:
+        return self._has_payment_in_period(subscription_id, frequency, target_date, exclude_payment_id)
 
     def _record_payment(self, user_id: int, subscription_id: int,
                         amount: float, currency: str, paid_at: datetime.date):
@@ -574,13 +600,11 @@ class Database:
                 continue
 
             new_renewal_date = renewal_date
-            payment_recorded = False
-
             # Walk through every missed cycle until the renewal date is in the future
             while new_renewal_date <= today:
                 renewal_month = new_renewal_date.strftime('%Y-%m')
-                if renewal_month == current_month and not payment_recorded:
-                    if not self._has_payment_this_month(sub['id'], current_month):
+                if renewal_month == current_month:
+                    if not self._has_payment_in_period(sub['id'], sub['frequency'], new_renewal_date):
                         payment_amount = sub['amount']
                         next_amount = sub.get('next_amount')
                         next_date_str = sub.get('next_amount_effective_date')
@@ -596,7 +620,6 @@ class Database:
                         self._record_payment(user_id, sub['id'],
                                              payment_amount, sub['currency'], new_renewal_date)
                         newly_paid.append(sub)
-                    payment_recorded = True
                 new_renewal_date = self._advance_renewal_date(new_renewal_date, sub['frequency'])
 
             # Persist the updated renewal date
@@ -676,7 +699,21 @@ class Database:
         conn.close()
         return affected
 
-    def get_subscription_payments(self, subscription_id: int, user_id: int, limit: int = 12) -> list:
+    def get_payment_with_subscription(self, payment_id: int, user_id: int) -> dict | None:
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT ph.id, ph.subscription_id, ph.paid_at, s.frequency
+            FROM payment_history ph
+            JOIN subscriptions s ON s.id = ph.subscription_id
+            WHERE ph.id = ? AND ph.user_id = ?
+        ''', (payment_id, user_id))
+        row = cursor.fetchone()
+        conn.close()
+        return dict(row) if row else None
+
+    def get_subscription_payments(self, subscription_id: int, user_id: int,
+                                  frequency: str | None = None, limit: int = 12) -> list:
         conn = self._connect()
         cursor = conn.cursor()
         cursor.execute('''
@@ -688,7 +725,23 @@ class Database:
         ''', (subscription_id, user_id, limit))
         result = [dict(row) for row in cursor.fetchall()]
         conn.close()
-        return result
+        if not frequency:
+            return result
+        unique = []
+        seen = set()
+        for row in result:
+            try:
+                paid_date = datetime.date.fromisoformat(row['paid_at'])
+            except (ValueError, TypeError):
+                unique.append(row)
+                continue
+            period_start, period_end = self._period_bounds(paid_date, frequency)
+            key = f"{period_start.isoformat()}:{period_end.isoformat()}"
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(row)
+        return unique
 
     def get_previous_month_paid(self, user_id: int) -> float:
         today = datetime.date.today()
