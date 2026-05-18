@@ -259,12 +259,16 @@
         </header>
 
         <main class="pt-20 px-6 max-w-md mx-auto space-y-6 pb-32">
-            <section class="bg-surface-variant p-6 rounded-card relative overflow-hidden">
+            <section class="bg-surface-variant p-6 rounded-card relative overflow-hidden touch-feedback cursor-pointer"
+                     onclick="app.openMonthlyDetail()">
                 <div class="relative z-10">
-                    <p class="text-label text-on-surface-variant/70 uppercase tracking-wider" data-i18n="monthly_spending">Monthly Spending</p>
-                    <h2 class="text-[42px] leading-tight font-extrabold text-primary mt-2" id="dashboard-total">$0.00</h2>
+                    <div class="flex items-center justify-between">
+                        <p class="text-label text-on-surface-variant/70 uppercase tracking-wider" data-i18n="monthly_spending">Monthly Spending</p>
+                        <span class="material-symbols-outlined text-on-surface-variant/40" style="font-size:18px">chevron_right</span>
+                    </div>
+                    <h2 class="text-[42px] leading-tight font-extrabold text-primary mt-2" id="dashboard-total">₺0.00</h2>
                     <div class="flex items-center gap-2 mt-2">
-                        <span class="material-symbols-outlined text-secondary" style="font-variation-settings: 'FILL' 1;">trending_up</span>
+                        <span class="material-symbols-outlined text-secondary" style="font-variation-settings: 'FILL' 1;" id="dashboard-trend-icon">trending_up</span>
                         <span class="text-title text-secondary" id="dashboard-trend">0% vs last month</span>
                     </div>
                 </div>
@@ -301,6 +305,8 @@
                 </div>
                 <div class="space-y-3" id="dashboard-recent-list"></div>
             </section>
+
+            <section id="dashboard-insights" class="space-y-3 hidden"></section>
 
         </main>
     </div>
@@ -790,6 +796,22 @@
 
     <!-- ==================== TOAST CONTAINER ==================== -->
     <div id="toast-container" class="toast-container"></div>
+
+    <!-- ==================== MONTHLY DETAIL MODAL ==================== -->
+    <div id="monthly-detail-modal" class="modal-overlay" onclick="app.closeMonthlyDetail(event)">
+        <div class="modal-sheet w-full" onclick="event.stopPropagation()">
+            <div class="px-5 pt-5 pb-4 border-b border-outline-variant/40 sticky top-0 bg-surface z-10">
+                <div class="w-10 h-1 bg-outline-variant rounded-full mx-auto mb-4"></div>
+                <div class="flex justify-between items-center">
+                    <h2 class="text-headline text-primary" id="monthly-detail-title">Bu Ay Ödendi</h2>
+                    <span class="text-title font-bold text-secondary" id="monthly-detail-total">₺0.00</span>
+                </div>
+            </div>
+            <div class="p-5 space-y-3 pb-8" id="monthly-detail-list">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
 
     <!-- ==================== DELETE CONFIRMATION MODAL ==================== -->
     <div id="delete-modal" class="modal-overlay" onclick="app.closeDeleteModal(event)">

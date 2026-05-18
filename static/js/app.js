@@ -145,7 +145,8 @@ const TRANSLATIONS = {
         already_scanned: "Bu gün için tarama zaten yapıldı",
         no_new_subs: "Yeni abonelik tespit edilmedi",
         scan_failed: "Tarama başarısız",
-        update_filter_label: "Tümü"
+        update_filter_label: "Tümü",
+        first_month: "İlk ay"
     },
     en: {
         app_name: "Subscription Detector", welcome: "Welcome", monthly_spending: "Monthly Spending",
@@ -258,8 +259,177 @@ const TRANSLATIONS = {
         already_scanned: "Already scanned for today",
         no_new_subs: "No new subscriptions detected",
         scan_failed: "Scan failed",
-        update_filter_label: "All"
+        update_filter_label: "All",
+        first_month: "First month"
     }
+};
+
+// ==================== DATE UTILITIES ====================
+const DateUtils = {
+    currentYearMonth(d = new Date()) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    },
+    toDisplay(isoStr) {
+        if (!isoStr) return '';
+        const s = String(isoStr).slice(0, 10);
+        const [y, m, d] = s.split('-');
+        if (!y || !m || !d) return s;
+        return `${d}/${m}/${y}`;
+    },
+    toIso(displayStr) {
+        if (!displayStr) return '';
+        const s = String(displayStr).trim();
+        const [d, m, y] = s.split('/');
+        if (!y || !m || !d) return s;
+        return `${y}-${m}-${d}`;
+    },
+    autoFormat(input) {
+        let v = input.value.replace(/\D/g, '');
+        if (v.length > 8) v = v.slice(0, 8);
+        if (v.length > 4) v = v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4);
+        else if (v.length > 2) v = v.slice(0, 2) + '/' + v.slice(2);
+        input.value = v;
+    },
+    formatRelative(dateStr, lang) {
+        const date = new Date(dateStr);
+        const now = new Date();
+        const diff = Math.floor((now - date) / (1000 * 60 * 60 * 24));
+        const t = TRANSLATIONS[lang];
+        if (diff === 0) return t.just_now;
+        if (diff === 1) return `1 ${t.days_ago}`;
+        if (diff < 7) return `${diff} ${t.days_ago}`;
+        const dd = String(date.getDate()).padStart(2, '0');
+        const mm = String(date.getMonth() + 1).padStart(2, '0');
+        return `${dd}/${mm}/${date.getFullYear()}`;
+    },
+};
+
+// ==================== COMPUTE ====================
+const Compute = {
+    dashboardStats(stats) {
+        return {
+            monthly:      stats.monthly_total || 0,
+            prevMonth:    stats.previous_month_total || 0,
+            paidCount:    stats.paid_this_month_count ?? 0,
+            upcomingCount: stats.upcoming_unpaid_count ?? 0,
+        };
+    },
+
+    trend(current, prev) {
+        if (!prev) return null;
+        const raw = ((current - prev) / prev * 100);
+        return { raw, pct: Math.abs(raw).toFixed(1), sign: raw >= 0 ? '+' : '-' };
+    },
+
+    filteredSubs(subs, state) {
+        const { filterPayment, filterCategory, filterStatuses, filterFreqs,
+                filterMaxAmount, filterSort, searchQuery } = state;
+        const today = new Date().toISOString().slice(0, 10);
+        const month = DateUtils.currentYearMonth();
+
+        let list = [...subs];
+
+        if (filterPayment === 'paid') {
+            list = list.filter(s => s.paid_this_month);
+        } else if (filterPayment === 'unpaid') {
+            list = list.filter(s =>
+                s.status === 'active' &&
+                !s.paid_this_month &&
+                s.renewal_date?.startsWith(month) &&
+                s.renewal_date > today
+            );
+        } else {
+            if (filterStatuses?.length) {
+                list = list.filter(s => filterStatuses.includes(s.status));
+            }
+            if (filterFreqs?.length) {
+                list = list.filter(s => filterFreqs.includes(s.frequency));
+            }
+        }
+
+        if (filterCategory && filterCategory !== 'all') {
+            list = list.filter(s => s.category === filterCategory);
+        }
+        if (filterMaxAmount < Infinity) {
+            list = list.filter(s => s.amount <= filterMaxAmount);
+        }
+        if (searchQuery) {
+            const q = searchQuery.toLowerCase();
+            list = list.filter(s =>
+                s.name.toLowerCase().includes(q) ||
+                (s.description || '').toLowerCase().includes(q)
+            );
+        }
+
+        if (filterSort === 'amount_desc') list.sort((a, b) => b.amount - a.amount);
+        else if (filterSort === 'amount_asc') list.sort((a, b) => a.amount - b.amount);
+        else if (filterSort === 'name_asc') list.sort((a, b) => a.name.localeCompare(b.name));
+        else list.sort((a, b) => (a.renewal_date || '').localeCompare(b.renewal_date || ''));
+
+        return list;
+    },
+
+    visibleTotal(subs, language) {
+        let total = 0;
+        subs.forEach(s => {
+            const amt = parseFloat(s.amount) || 0;
+            total += (s.currency === 'USD' && language === 'tr') ? amt * 32 : amt;
+        });
+        return { count: subs.length, total };
+    },
+};
+
+// ==================== STORE ====================
+const Store = {
+    _inflightPromise: null,
+    _lastRefreshAt: 0,
+    _activeMonth: '',
+    STALE_MS: 8000,
+
+    isFresh() {
+        return (Date.now() - this._lastRefreshAt) < this.STALE_MS;
+    },
+
+    refresh() {
+        if (!AppState.user) return Promise.resolve();
+        if (this._inflightPromise) return this._inflightPromise;
+
+        const month = DateUtils.currentYearMonth();
+        if (this._activeMonth && this._activeMonth !== month) {
+            AppState.subscriptions = [];
+            AppState.stats = {};
+            AppState.recentPaid = [];
+        }
+        this._activeMonth = month;
+
+        this._inflightPromise = Promise.all([
+            API.get('/subscriptions'),
+            API.get('/subscriptions/stats'),
+            API.get('/subscriptions/recent-paid'),
+        ]).then(([subsRes, statsRes, recentRes]) => {
+            AppState.subscriptions = subsRes.subscriptions || [];
+            AppState.stats = statsRes;
+            AppState.recentPaid = recentRes.subscriptions || [];
+            this._lastRefreshAt = Date.now();
+        }).catch(e => {
+            console.error('Store.refresh error:', e);
+        }).finally(() => {
+            this._inflightPromise = null;
+        });
+
+        return this._inflightPromise;
+    },
+
+    async refreshNotificationBadge() {
+        try {
+            const { count } = await API.get('/notifications/unread-count');
+            const badge = document.getElementById('nav-badge');
+            if (badge) {
+                badge.textContent = count;
+                badge.classList.toggle('hidden', count === 0);
+            }
+        } catch (e) {}
+    },
 };
 
 // ==================== APP STATE ====================
@@ -271,6 +441,8 @@ const AppState = {
     user: null,
     subscriptions: [],
     notifications: [],
+    stats: {},
+    recentPaid: [],
     settings: {},
     currentSubscription: null,
     deleteTarget: null,
@@ -280,7 +452,7 @@ const AppState = {
     filterStatuses: ['active'],
     filterFreqs: ['monthly', 'annual'],
     filterSort: 'renewal_date',
-    filterMaxAmount: 2000,
+    filterMaxAmount: Infinity,
     searchQuery: '',
     isLoading: false,
     onbSlide: 0,
@@ -338,7 +510,7 @@ const app = {
         if (searchInput) {
             searchInput.addEventListener('input', (e) => {
                 AppState.searchQuery = e.target.value.toLowerCase();
-                this.renderSubscriptionsList();
+                this.renderSubscriptionsList(true); // state already loaded — no re-fetch
             });
         }
 
@@ -351,7 +523,7 @@ const app = {
                 btn.classList.remove('bg-surface-variant', 'text-primary');
                 btn.classList.add('bg-secondary', 'text-on-secondary');
                 AppState.filterCategory = btn.dataset.category;
-                this.renderSubscriptionsList();
+                this.renderSubscriptionsList(true); // state already loaded — no re-fetch
             });
         });
     },
@@ -462,18 +634,7 @@ const app = {
 
     goBack() {
         const prev = AppState.pageHistory.pop();
-        if (prev) {
-            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-            const target = document.getElementById(`page-${prev}`);
-            if (target) {
-                target.classList.add('active');
-                AppState.currentPage = prev;
-            }
-            this.updateNavVisibility();
-            this.updateNavActiveState(prev);
-        } else {
-            this.goToPage('dashboard', true);
-        }
+        this.goToPage(prev || 'dashboard', true);
     },
 
     completeOnboarding() {
@@ -657,45 +818,44 @@ const app = {
     // --- Dashboard ---
     async renderDashboard() {
         try {
-            const [statsResult, subsResult, recentPaidResult] = await Promise.all([
-                API.get('/subscriptions/stats'),
-                API.get('/subscriptions'),
-                API.get('/subscriptions/recent-paid')
-            ]);
+            await Store.refresh();
+            Store.refreshNotificationBadge();
 
-            AppState.subscriptions = subsResult.subscriptions || [];
+            const s = Compute.dashboardStats(AppState.stats);
+            const t = TRANSLATIONS[AppState.language];
 
-            const monthlyTotal = statsResult.monthly_total || 0;
-            const prevMonthTotal = statsResult.previous_month_total || 0;
             const totalEl = document.getElementById('dashboard-total');
-            if (totalEl) {
-                totalEl.textContent = AppState.language === 'tr'
-                    ? `₺${monthlyTotal.toFixed(2)}`
-                    : `$${monthlyTotal.toFixed(2)}`;
-            }
+            if (totalEl) totalEl.textContent = `₺${s.monthly.toFixed(2)}`;
 
             const trendEl = document.getElementById('dashboard-trend');
+            const trendIconEl = document.getElementById('dashboard-trend-icon');
             if (trendEl) {
-                if (prevMonthTotal === 0) {
-                    trendEl.textContent = AppState.language === 'tr' ? 'İlk ay' : 'First month';
+                const trend = Compute.trend(s.monthly, s.prevMonth);
+                if (!trend) {
+                    trendEl.textContent = t.first_month;
+                    trendEl.className = 'text-title text-on-surface-variant';
+                    if (trendIconEl) { trendIconEl.textContent = 'trending_flat'; trendIconEl.className = 'material-symbols-outlined text-on-surface-variant'; }
                 } else {
-                    const pct = ((monthlyTotal - prevMonthTotal) / prevMonthTotal * 100).toFixed(1);
-                    const sign = pct >= 0 ? '+' : '';
-                    trendEl.textContent = `${sign}${pct}% ${TRANSLATIONS[AppState.language].vs_last_month}`;
+                    const isUp = trend.raw >= 0;
+                    trendEl.textContent = `${trend.sign}${trend.pct}% ${t.vs_last_month}`;
+                    trendEl.className = `text-title ${isUp ? 'text-error' : 'text-success'}`;
+                    if (trendIconEl) {
+                        trendIconEl.textContent = isUp ? 'trending_up' : 'trending_down';
+                        trendIconEl.className = `material-symbols-outlined ${isUp ? 'text-error' : 'text-success'}`;
+                    }
                 }
             }
 
-            const activeCountEl = document.getElementById('dashboard-active-count');
-            if (activeCountEl) activeCountEl.textContent = statsResult.paid_this_month_count ?? statsResult.active_count ?? 0;
+            const activeEl = document.getElementById('dashboard-active-count');
+            if (activeEl) activeEl.textContent = s.paidCount;
 
             const upcomingEl = document.getElementById('dashboard-upcoming-count');
-            if (upcomingEl) upcomingEl.textContent = statsResult.upcoming_unpaid_count ?? statsResult.upcoming_renewals ?? 0;
+            if (upcomingEl) upcomingEl.textContent = s.upcomingCount;
 
             const recentList = document.getElementById('dashboard-recent-list');
             if (recentList) {
-                const recentPaid = recentPaidResult.subscriptions || [];
+                const recentPaid = AppState.recentPaid || [];
                 if (recentPaid.length === 0) {
-                    const t = TRANSLATIONS[AppState.language];
                     recentList.innerHTML = `
                         <div class="flex flex-col items-center justify-center py-8 gap-3 text-center">
                             <span class="material-symbols-outlined text-5xl text-on-surface-variant/30" style="font-variation-settings:'FILL' 0">receipt_long</span>
@@ -706,34 +866,96 @@ const app = {
                     recentList.innerHTML = recentPaid.map((sub, i) => this.createRecentPaidCard(sub, i)).join('');
                 }
             }
+
+            this._renderCategoryInsights(AppState.stats.category_breakdown || []);
         } catch (error) {
             console.error('Dashboard error:', error);
         }
     },
 
+    _renderCategoryInsights(breakdown) {
+        const section = document.getElementById('dashboard-insights');
+        if (!section) return;
+        if (!breakdown || breakdown.length === 0) { section.classList.add('hidden'); return; }
+
+        const isTr = AppState.language === 'tr';
+        const t = TRANSLATIONS[AppState.language];
+        const catLabels = {
+            entertainment: t.category_entertainment, software: t.category_software,
+            music: t.category_music, cloud: t.category_cloud, fitness: t.category_fitness,
+            news: t.category_news, gaming: t.category_gaming, other: t.category_other,
+        };
+        const catColors = {
+            entertainment: '#e50914', software: '#6366f1', music: '#1db954',
+            cloud: '#007aff', fitness: '#f97316', news: '#eab308',
+            gaming: '#8b5cf6', other: '#6b7280',
+        };
+        const total = breakdown.reduce((s, c) => s + (c.monthly_total || 0), 0);
+        if (total === 0) { section.classList.add('hidden'); return; }
+
+        const bars = breakdown.slice(0, 5).map(cat => {
+            const pct = (cat.monthly_total / total * 100).toFixed(1);
+            const color = catColors[cat.category] || '#6b7280';
+            const label = catLabels[cat.category] || cat.category;
+            return `
+                <div class="space-y-1.5">
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span>
+                            <span class="text-small text-on-surface-variant">${label}</span>
+                        </div>
+                        <span class="text-small font-semibold text-primary">₺${cat.monthly_total.toFixed(0)}</span>
+                    </div>
+                    <div class="h-1.5 bg-outline-variant/30 rounded-full overflow-hidden">
+                        <div class="h-full rounded-full" style="width:${pct}%; background:${color}; transition:width 0.5s ease-out"></div>
+                    </div>
+                </div>`;
+        }).join('');
+
+        section.classList.remove('hidden');
+        section.innerHTML = `
+            <div class="flex justify-between items-center">
+                <h3 class="text-headline text-primary">${isTr ? 'Harcama Dağılımı' : 'Spending Breakdown'}</h3>
+                <span class="text-small text-on-surface-variant">${isTr ? 'Aylık tahmini' : 'Monthly estimate'}</span>
+            </div>
+            <div class="bg-surface-variant p-4 rounded-card space-y-4">${bars}</div>`;
+    },
+
     goToSubscriptionsWithPaymentFilter(paymentFilter) {
         AppState.filterPayment = paymentFilter;
         AppState.filterCategory = 'all';
+        AppState.filterSort = 'renewal_date';
+        AppState.searchQuery = '';
+        const searchEl = document.getElementById('sub-search');
+        if (searchEl) searchEl.value = '';
         this.goToPage('subscriptions');
     },
 
     createRecentPaidCard(sub, index = 0) {
         const t = TRANSLATIONS[AppState.language];
+        const isTr = AppState.language === 'tr';
         const freqLabel = t[sub.frequency] || sub.frequency;
-        const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
+        const amount = sub.currency === 'USD' && isTr ? sub.amount * 32 : sub.amount;
         const symbol = sub.currency === 'USD' ? '$' : '₺';
         const paidLabel = sub.paid_at
             ? `${t.paid_on} ${this.isoToDisplay(sub.paid_at)}`
             : t.renews_on + ' ' + this.isoToDisplay(sub.renewal_date);
+        const isDeleted = sub.is_deleted === 1;
+        const deletedBadge = isDeleted
+            ? `<span class="inline-block px-2 py-0.5 rounded-chip bg-error/10 text-error text-micro uppercase ml-1">${isTr ? 'Silindi' : 'Deleted'}</span>`
+            : '';
+        const clickHandler = isDeleted ? '' : `onclick="app.viewSubscription(${sub.id})"`;
         return `
-            <div class="bg-surface-variant p-4 rounded-card flex items-center gap-4 touch-feedback animate-fade-in"
-                 style="animation-delay: ${index * 0.05}s"
-                 onclick="app.viewSubscription(${sub.id})">
+            <div class="bg-surface-variant p-4 rounded-card flex items-center gap-4 touch-feedback animate-fade-in ${isDeleted ? 'opacity-70' : ''}"
+                 style="animation-delay: ${index * 0.05}s" ${clickHandler}>
                 <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style="background: ${sub.color}20">
                     <span class="material-symbols-outlined" style="color: ${sub.color}; font-variation-settings: 'FILL' 1;">${sub.icon}</span>
                 </div>
                 <div class="flex-1 min-w-0">
-                    <h4 class="text-title text-primary truncate">${sub.name}</h4>
+                    <div class="flex items-center flex-wrap gap-1">
+                        <h4 class="text-title text-primary truncate">${sub.name}</h4>
+                        ${deletedBadge}
+                    </div>
                     <p class="text-small text-on-surface-variant/60">${paidLabel}</p>
                 </div>
                 <div class="text-right shrink-0">
@@ -746,18 +968,93 @@ const app = {
         `;
     },
 
+    async openMonthlyDetail() {
+        const modal = document.getElementById('monthly-detail-modal');
+        const list = document.getElementById('monthly-detail-list');
+        const totalEl = document.getElementById('monthly-detail-total');
+        const titleEl = document.getElementById('monthly-detail-title');
+        if (!modal || !list) return;
+
+        const isTr = AppState.language === 'tr';
+        if (titleEl) titleEl.textContent = isTr ? 'Bu Ay Ödendi' : 'Paid This Month';
+        list.innerHTML = `<div class="flex justify-center py-8">
+            <span class="material-symbols-outlined animate-spin text-secondary" style="font-size:32px">progress_activity</span>
+        </div>`;
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+
+        try {
+            const result = await API.get('/subscriptions/monthly-detail');
+            const payments = result.payments || [];
+            const total = payments.reduce((s, p) => s + (p.paid_amount || 0), 0);
+            if (totalEl) totalEl.textContent = `₺${total.toFixed(2)}`;
+
+            if (payments.length === 0) {
+                list.innerHTML = `
+                    <div class="flex flex-col items-center justify-center py-12 gap-3 text-center">
+                        <span class="material-symbols-outlined text-5xl text-on-surface-variant/30" style="font-variation-settings:'FILL' 0">receipt_long</span>
+                        <p class="text-body text-on-surface-variant/60">${isTr ? 'Bu ay henüz ödeme yapılmadı.' : 'No payments this month yet.'}</p>
+                        <p class="text-small text-on-surface-variant/40">${isTr ? 'İlk yenileme gerçekleştiğinde burada görünecektir.' : 'Your first renewal will appear here.'}</p>
+                    </div>`;
+            } else {
+                list.innerHTML = payments.map((p, i) => this._createMonthlyDetailCard(p, i)).join('');
+            }
+        } catch (e) {
+            list.innerHTML = `<p class="text-body text-error text-center py-8">${TRANSLATIONS[AppState.language].error_occurred}</p>`;
+        }
+    },
+
+    closeMonthlyDetail(event) {
+        if (event && event.target !== event.currentTarget) return;
+        document.getElementById('monthly-detail-modal').classList.remove('active');
+        document.body.style.overflow = '';
+    },
+
+    _createMonthlyDetailCard(item, index = 0) {
+        const isTr = AppState.language === 'tr';
+        const symbol = item.paid_currency === 'USD' ? '$' : '₺';
+        const dateStr = this.isoToDisplay(item.paid_at);
+        const isDeleted = item.is_deleted === 1;
+        const deletedBadge = isDeleted
+            ? `<span class="inline-block px-2 py-0.5 rounded-chip bg-error/10 text-error text-micro uppercase">${isTr ? 'Silindi' : 'Deleted'}</span>`
+            : '';
+        return `
+            <div class="flex items-center gap-4 p-3.5 rounded-xl bg-surface-variant/60 animate-fade-in ${isDeleted ? 'opacity-60' : ''}"
+                 style="animation-delay:${index * 0.04}s">
+                <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background:${item.color}20">
+                    <span class="material-symbols-outlined" style="color:${item.color};font-size:20px;font-variation-settings:'FILL' 1">${item.icon}</span>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <p class="text-body font-semibold text-primary truncate">${item.name}</p>
+                        ${deletedBadge}
+                    </div>
+                    <p class="text-small text-on-surface-variant/60">${isTr ? 'ödendi' : 'paid on'} ${dateStr}</p>
+                </div>
+                <p class="text-title font-bold text-primary shrink-0">${symbol}${(item.paid_amount || 0).toFixed(2)}</p>
+            </div>`;
+    },
+
     createSubscriptionCard(sub, index = 0) {
         const freqLabel = TRANSLATIONS[AppState.language][sub.frequency] || sub.frequency;
         const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
         const symbol = sub.currency === 'USD' ? '$' : '₺';
 
+        const paidBadge = sub.paid_this_month
+            ? `<span class="absolute -bottom-1 -right-1 w-5 h-5 bg-success rounded-full border-2 border-surface flex items-center justify-center">
+                   <span class="material-symbols-outlined text-white" style="font-size:10px;font-variation-settings:'FILL' 1">check</span>
+               </span>`
+            : '';
+
         return `
             <div class="bg-surface-variant p-4 rounded-card flex items-center gap-4 touch-feedback animate-fade-in"
                  style="animation-delay: ${index * 0.05}s"
-                 data-amount="${sub.amount}" data-currency="${sub.currency}"
                  onclick="app.viewSubscription(${sub.id})">
-                <div class="w-12 h-12 rounded-xl flex items-center justify-center shrink-0" style="background: ${sub.color}20">
-                    <span class="material-symbols-outlined" style="color: ${sub.color}; font-variation-settings: 'FILL' 1;">${sub.icon}</span>
+                <div class="relative shrink-0">
+                    <div class="w-12 h-12 rounded-xl flex items-center justify-center" style="background: ${sub.color}20">
+                        <span class="material-symbols-outlined" style="color: ${sub.color}; font-variation-settings: 'FILL' 1;">${sub.icon}</span>
+                    </div>
+                    ${paidBadge}
                 </div>
                 <div class="flex-1 min-w-0">
                     <h4 class="text-title text-primary truncate">${sub.name}</h4>
@@ -776,62 +1073,21 @@ const app = {
     },
 
     // --- Subscriptions List ---
-    async renderSubscriptionsList() {
+    async renderSubscriptionsList(skipFetch = false) {
         const list = document.getElementById('subscriptions-list');
         if (!list) return;
 
-        try {
-            const result = await API.get('/subscriptions');
-            AppState.subscriptions = result.subscriptions || [];
-        } catch (error) {
-            console.error('Failed to load subscriptions:', error);
+        if (!skipFetch && !Store.isFresh()) {
+            try {
+                await Store.refresh();
+            } catch (e) {
+                console.error('Failed to load subscriptions:', e);
+            }
         }
 
         this._syncPaymentFilterChips();
 
-        const today = new Date().toISOString().slice(0, 10);
-        const currentYearMonth = today.slice(0, 7);
-
-        let filtered;
-        if (AppState.filterPayment === 'paid') {
-            filtered = AppState.subscriptions.filter(s => s.paid_this_month);
-        } else if (AppState.filterPayment === 'unpaid') {
-            filtered = AppState.subscriptions.filter(s =>
-                s.status === 'active' &&
-                !s.paid_this_month &&
-                s.renewal_date &&
-                s.renewal_date.startsWith(currentYearMonth) &&
-                s.renewal_date > today
-            );
-        } else {
-            filtered = AppState.subscriptions.filter(s =>
-                AppState.filterStatuses.length === 0 || AppState.filterStatuses.includes(s.status)
-            );
-        }
-
-        if (AppState.filterCategory !== 'all') {
-            filtered = filtered.filter(s => s.category === AppState.filterCategory);
-        }
-
-        if (AppState.filterFreqs && AppState.filterFreqs.length > 0) {
-            filtered = filtered.filter(s => AppState.filterFreqs.includes(s.frequency));
-        }
-
-        if (AppState.filterMaxAmount < Infinity) {
-            filtered = filtered.filter(s => s.amount <= AppState.filterMaxAmount);
-        }
-
-        if (AppState.searchQuery) {
-            filtered = filtered.filter(s =>
-                s.name.toLowerCase().includes(AppState.searchQuery) ||
-                (s.description && s.description.toLowerCase().includes(AppState.searchQuery))
-            );
-        }
-
-        if (AppState.filterSort === 'amount_desc') filtered.sort((a, b) => b.amount - a.amount);
-        else if (AppState.filterSort === 'amount_asc') filtered.sort((a, b) => a.amount - b.amount);
-        else if (AppState.filterSort === 'name_asc') filtered.sort((a, b) => a.name.localeCompare(b.name));
-        else filtered.sort((a, b) => (a.renewal_date || '').localeCompare(b.renewal_date || ''));
+        const filtered = Compute.filteredSubs(AppState.subscriptions, AppState);
 
         if (filtered.length === 0) {
             list.innerHTML = `
@@ -840,35 +1096,28 @@ const app = {
                     <p class="text-body text-on-surface-variant">${TRANSLATIONS[AppState.language].no_subs}</p>
                 </div>
             `;
-            this.calculateVisibleTotal();
+            this._renderVisibleTotal([]);
             return;
         }
 
         list.innerHTML = filtered.map((sub, i) => this.createSubscriptionCard(sub, i)).join('');
-        this.calculateVisibleTotal();
+        this._renderVisibleTotal(filtered);
     },
 
-    calculateVisibleTotal() {
+    _renderVisibleTotal(subs) {
         const bar = document.getElementById('visible-total-bar');
         const totalLabel = document.getElementById('visible-total-label');
         const countLabel = document.getElementById('visible-count-label');
         if (!bar || !totalLabel || !countLabel) return;
 
-        const cards = document.querySelectorAll('#subscriptions-list [data-amount]');
-        if (cards.length === 0) {
+        if (subs.length === 0) {
             bar.classList.add('hidden');
             return;
         }
 
-        let total = 0;
-        cards.forEach(card => {
-            const raw = parseFloat(card.dataset.amount) || 0;
-            const currency = card.dataset.currency || 'TRY';
-            total += (currency === 'USD' && AppState.language === 'tr') ? raw * 32 : raw;
-        });
-
+        const { count, total } = Compute.visibleTotal(subs, AppState.language);
         const isTr = AppState.language === 'tr';
-        countLabel.textContent = isTr ? `${cards.length} abonelik` : `${cards.length} subscriptions`;
+        countLabel.textContent = isTr ? `${count} abonelik` : `${count} subscriptions`;
         totalLabel.textContent = (isTr ? 'Listelenen Toplam: ' : 'Listed Total: ') + '₺' + total.toFixed(2);
         bar.classList.remove('hidden');
     },
@@ -876,7 +1125,7 @@ const app = {
     setPaymentFilter(filter) {
         AppState.filterPayment = filter === AppState.filterPayment ? null : filter;
         this._syncPaymentFilterChips();
-        this.renderSubscriptionsList();
+        this.renderSubscriptionsList(true);
     },
 
     _syncPaymentFilterChips() {
@@ -1080,6 +1329,7 @@ const app = {
             }
 
             this.resetForm();
+            await Store.refresh(); // sync all state before navigation
             this.goToPage('subscriptions');
         } catch (error) {
             this.showToast(error.message || TRANSLATIONS[AppState.language].error_occurred);
@@ -1140,6 +1390,7 @@ const app = {
         }
 
         this.closeDeleteModal();
+        await Store.refresh(); // sync all state (dashboard stats + list) before navigation
         this.goToPage('subscriptions');
     },
 
@@ -1176,6 +1427,9 @@ const app = {
             await API.put(`/payments/${id}`, { amount, paid_at: paidAt });
             this.showToast(TRANSLATIONS[AppState.language].payment_updated);
             this.closePaymentModal();
+            await Store.refresh();
+            const freshSub = AppState.subscriptions.find(s => s.id === AppState.currentSubscription?.id);
+            if (freshSub) AppState.currentSubscription = freshSub;
             await this.renderDetails();
         } catch (error) {
             this.showToast(error.message || TRANSLATIONS[AppState.language].error_occurred);
@@ -1197,12 +1451,12 @@ const app = {
 
         let monthlyTotal = 0;
         try {
-            const [notifResult, statsResult] = await Promise.all([
+            const [notifResult] = await Promise.all([
                 API.get('/notifications'),
-                API.get('/subscriptions/stats')
+                Store.isFresh() ? Promise.resolve() : Store.refresh()
             ]);
             AppState.notifications = notifResult.notifications || [];
-            monthlyTotal = statsResult.monthly_total || 0;
+            monthlyTotal = AppState.stats.monthly_total || 0;
         } catch (error) {
             console.error('Failed to load notifications:', error);
         }
@@ -1514,6 +1768,7 @@ const app = {
                     const data = JSON.parse(event.target.result);
                     await API.post('/data/import', data);
                     this.showToast(AppState.language === 'tr' ? 'Veri başarıyla içe aktarıldı' : 'Data imported successfully');
+                    Store._lastRefreshAt = 0;
                     this.renderDashboard();
                 } catch (err) {
                     this.showToast(AppState.language === 'tr' ? 'Geçersiz JSON formatı' : 'Invalid JSON format');
@@ -1543,6 +1798,12 @@ const app = {
     },
 
     // --- Utilities ---
+    // DateUtils delegations (backwards-compat for all callers in this file)
+    isoToDisplay(s) { return DateUtils.toDisplay(s); },
+    displayToIso(s) { return DateUtils.toIso(s); },
+    autoFormatDate(input) { DateUtils.autoFormat(input); },
+    formatDate(dateStr) { return DateUtils.formatRelative(dateStr, AppState.language); },
+
     showToast(message, duration = 3000) {
         const container = document.getElementById('toast-container');
         if (!container) return;
@@ -1559,43 +1820,6 @@ const app = {
         }, duration);
     },
 
-    isoToDisplay(isoStr) {
-        if (!isoStr) return '';
-        const s = String(isoStr).slice(0, 10);
-        const parts = s.split('-');
-        if (parts.length !== 3) return s;
-        return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    },
-
-    displayToIso(displayStr) {
-        if (!displayStr) return '';
-        const s = String(displayStr).trim();
-        const parts = s.split('/');
-        if (parts.length !== 3) return s;
-        return `${parts[2]}-${parts[1]}-${parts[0]}`;
-    },
-
-    autoFormatDate(input) {
-        let v = input.value.replace(/\D/g, '');
-        if (v.length > 8) v = v.slice(0, 8);
-        if (v.length > 4) v = v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4);
-        else if (v.length > 2) v = v.slice(0, 2) + '/' + v.slice(2);
-        input.value = v;
-    },
-
-    formatDate(dateStr) {
-        const date = new Date(dateStr);
-        const now = new Date();
-        const diff = Math.floor((now - date) / (1000 * 60 * 60 * 24));
-
-        if (diff === 0) return TRANSLATIONS[AppState.language].just_now;
-        if (diff === 1) return '1 ' + TRANSLATIONS[AppState.language].days_ago;
-        if (diff < 7) return diff + ' ' + TRANSLATIONS[AppState.language].days_ago;
-        if (diff < 30) return Math.floor(diff / 7) + 'w ago';
-        const d = String(date.getDate()).padStart(2, '0');
-        const m = String(date.getMonth() + 1).padStart(2, '0');
-        return `${d}/${m}/${date.getFullYear()}`;
-    },
 
     setCancelReminder(id) {
         this.showToast(TRANSLATIONS[AppState.language].reminder_set);
@@ -1616,7 +1840,7 @@ const app = {
         AppState.filterStatuses = ['active'];
         AppState.filterFreqs = ['monthly', 'annual'];
         AppState.filterSort = 'renewal_date';
-        AppState.filterMaxAmount = 2000;
+        AppState.filterMaxAmount = Infinity;
         AppState.filterPayment = null;
         document.querySelectorAll('.filter-status').forEach(cb => { cb.checked = cb.value === 'active'; });
         document.querySelectorAll('.filter-freq').forEach(cb => { cb.checked = cb.value === 'monthly' || cb.value === 'annual'; });
@@ -1636,7 +1860,7 @@ const app = {
         document.getElementById('filter-modal').classList.remove('active');
         document.body.style.overflow = '';
         this._syncPaymentFilterChips();
-        this.renderSubscriptionsList();
+        this.renderSubscriptionsList(true); // filters operate on already-loaded state
     },
 
     // --- Profile Edit ---
@@ -1930,6 +2154,7 @@ const app = {
             setTimeout(() => this._showNextGmailDetection(), 400);
         } else {
             this._updateGmailBadge(0);
+            Store._lastRefreshAt = 0;
             this.renderSubscriptionsList();
         }
     },

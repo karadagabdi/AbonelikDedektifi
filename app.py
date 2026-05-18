@@ -392,11 +392,18 @@ def get_stats():
         'upcoming_unpaid_count': db.get_upcoming_unpaid_this_month_count(uid),
     })
 
+@app.route('/api/subscriptions/monthly-detail', methods=['GET'])
+@login_required
+def get_monthly_detail():
+    uid = g.current_user['id']
+    db.process_due_renewals(uid)
+    return jsonify({'payments': db.get_paid_this_month_all(uid)})
+
 @app.route('/api/subscriptions/<int:sub_id>', methods=['GET'])
 @login_required
 def get_subscription(sub_id):
     sub = db.get_subscription_by_id(sub_id)
-    if not sub or sub['user_id'] != g.current_user['id']:
+    if not sub or sub['user_id'] != g.current_user['id'] or sub.get('deleted_at'):
         return jsonify({'error': 'Not found'}), 404
     return jsonify({'subscription': sub})
 
@@ -430,7 +437,7 @@ def get_subscription_payments(sub_id):
 @login_required
 def update_subscription(sub_id):
     sub = db.get_subscription_by_id(sub_id)
-    if not sub or sub['user_id'] != g.current_user['id']:
+    if not sub or sub['user_id'] != g.current_user['id'] or sub.get('deleted_at'):
         return jsonify({'error': 'Not found'}), 404
     updated = db.update_subscription(sub_id, **(request.get_json(force=True, silent=True) or {}))
     return jsonify({'subscription': updated})
@@ -439,7 +446,7 @@ def update_subscription(sub_id):
 @login_required
 def delete_subscription(sub_id):
     sub = db.get_subscription_by_id(sub_id)
-    if not sub or sub['user_id'] != g.current_user['id']:
+    if not sub or sub['user_id'] != g.current_user['id'] or sub.get('deleted_at'):
         return jsonify({'error': 'Not found'}), 404
     db.delete_subscription(sub_id)
     return jsonify({'success': True})

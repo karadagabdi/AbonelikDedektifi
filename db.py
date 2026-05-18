@@ -58,6 +58,7 @@ class Database:
         for col, definition in [
             ('next_amount', 'REAL DEFAULT NULL'),
             ('next_amount_effective_date', 'DATE DEFAULT NULL'),
+            ('deleted_at', 'DATE DEFAULT NULL'),
         ]:
             if col not in existing_sub_cols:
                 cursor.execute(f'ALTER TABLE subscriptions ADD COLUMN {col} {definition}')
@@ -279,7 +280,7 @@ class Database:
                        CASE WHEN ph.subscription_id IS NOT NULL THEN 1 ELSE 0 END AS paid_this_month
                 FROM subscriptions s
                 LEFT JOIN {paid_subquery} ph ON ph.subscription_id = s.id
-                WHERE s.user_id = ? AND s.status = ?
+                WHERE s.user_id = ? AND s.status = ? AND s.deleted_at IS NULL
                 ORDER BY s.renewal_date ASC
             ''', (current_month, user_id, status))
         else:
@@ -288,7 +289,7 @@ class Database:
                        CASE WHEN ph.subscription_id IS NOT NULL THEN 1 ELSE 0 END AS paid_this_month
                 FROM subscriptions s
                 LEFT JOIN {paid_subquery} ph ON ph.subscription_id = s.id
-                WHERE s.user_id = ?
+                WHERE s.user_id = ? AND s.deleted_at IS NULL
                 ORDER BY s.renewal_date ASC
             ''', (current_month, user_id))
         result = [dict(row) for row in cursor.fetchall()]
@@ -296,13 +297,15 @@ class Database:
         return result
 
     def get_recently_paid_this_month(self, user_id: int, limit: int = 3) -> list:
-        """Return up to `limit` subscriptions paid this month, newest first, each with paid_at."""
+        """Return up to `limit` subscriptions paid this month, newest first, with is_deleted flag."""
         today = datetime.date.today()
         current_month = today.strftime('%Y-%m')
         conn = self._connect()
         cursor = conn.cursor()
         cursor.execute('''
-            SELECT s.*, ph.paid_at
+            SELECT s.*,
+                   ph.paid_at,
+                   CASE WHEN s.deleted_at IS NOT NULL THEN 1 ELSE 0 END AS is_deleted
             FROM subscriptions s
             JOIN (
                 SELECT subscription_id, MAX(paid_at) AS paid_at
@@ -316,6 +319,32 @@ class Database:
             ORDER BY ph.paid_at DESC
             LIMIT ?
         ''', (user_id, current_month, today.isoformat(), user_id, limit))
+        result = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return result
+
+    def get_paid_this_month_all(self, user_id: int) -> list:
+        """All payments made this month, with subscription snapshot. Includes soft-deleted subs."""
+        current_month = datetime.date.today().strftime('%Y-%m')
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT
+                ph.id                                       AS payment_id,
+                ph.amount                                   AS paid_amount,
+                ph.currency                                 AS paid_currency,
+                ph.paid_at,
+                s.id                                        AS sub_id,
+                COALESCE(s.name, '[Silindi]')               AS name,
+                COALESCE(s.icon, 'subscriptions')           AS icon,
+                COALESCE(s.color, '#6b7280')                AS color,
+                COALESCE(s.frequency, 'monthly')            AS frequency,
+                CASE WHEN s.deleted_at IS NOT NULL THEN 1 ELSE 0 END AS is_deleted
+            FROM payment_history ph
+            LEFT JOIN subscriptions s ON s.id = ph.subscription_id
+            WHERE ph.user_id = ? AND strftime('%Y-%m', ph.paid_at) = ?
+            ORDER BY ph.paid_at DESC
+        ''', (user_id, current_month))
         result = [dict(row) for row in cursor.fetchall()]
         conn.close()
         return result
@@ -335,7 +364,7 @@ class Database:
         return result[0] or 0
 
     def get_upcoming_unpaid_this_month_count(self, user_id: int) -> int:
-        """Count active subs whose renewal_date is still in the current month and unpaid."""
+        """Count active, non-deleted subs whose renewal_date is this month and unpaid."""
         today = datetime.date.today()
         current_month = today.strftime('%Y-%m')
         _, last_day = calendar.monthrange(today.year, today.month)
@@ -345,7 +374,7 @@ class Database:
         cursor.execute('''
             SELECT COUNT(s.id)
             FROM subscriptions s
-            WHERE s.user_id = ? AND s.status = 'active'
+            WHERE s.user_id = ? AND s.status = 'active' AND s.deleted_at IS NULL
               AND s.renewal_date > ? AND s.renewal_date <= ?
               AND NOT EXISTS (
                   SELECT 1 FROM payment_history ph
@@ -389,9 +418,14 @@ class Database:
         return self.get_subscription_by_id(sub_id)
 
     def delete_subscription(self, sub_id):
+        today = datetime.date.today().isoformat()
         conn = self._connect()
         cursor = conn.cursor()
-        cursor.execute('DELETE FROM subscriptions WHERE id = ?', (sub_id,))
+        cursor.execute(
+            'UPDATE subscriptions SET deleted_at = ?, updated_at = CURRENT_TIMESTAMP '
+            'WHERE id = ? AND deleted_at IS NULL',
+            (today, sub_id)
+        )
         conn.commit()
         affected = cursor.rowcount > 0
         conn.close()
@@ -400,11 +434,11 @@ class Database:
     def get_upcoming_renewals(self, user_id, days=7):
         conn = self._connect()
         cursor = conn.cursor()
-        # days is always int, used inside date() — not injectable via ?
         cursor.execute(f'''
             SELECT * FROM subscriptions
             WHERE user_id = ?
               AND status = 'active'
+              AND deleted_at IS NULL
               AND renewal_date >= date('now')
               AND renewal_date <= date('now', '+{int(days)} days')
             ORDER BY renewal_date ASC
@@ -432,7 +466,7 @@ class Database:
                 END
             ) as total
             FROM subscriptions
-            WHERE user_id = ? AND status = 'active'
+            WHERE user_id = ? AND status = 'active' AND deleted_at IS NULL
         ''', (user_id,))
         result = cursor.fetchone()
         conn.close()
@@ -526,7 +560,7 @@ class Database:
         cursor = conn.cursor()
         cursor.execute('''
             SELECT * FROM subscriptions
-            WHERE user_id = ? AND status = 'active' AND renewal_date <= ?
+            WHERE user_id = ? AND status = 'active' AND deleted_at IS NULL AND renewal_date <= ?
         ''', (user_id, today.isoformat()))
         due_subs = [dict(row) for row in cursor.fetchall()]
         conn.close()
@@ -602,7 +636,7 @@ class Database:
                     END
                 ) as monthly_total
             FROM subscriptions
-            WHERE user_id = ? AND status = 'active'
+            WHERE user_id = ? AND status = 'active' AND deleted_at IS NULL
             GROUP BY category
             ORDER BY monthly_total DESC
         ''', (user_id,))
