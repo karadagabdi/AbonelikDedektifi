@@ -363,6 +363,14 @@ def create_subscription():
     data.pop('user_id', None)
     if not data.get('name') or data.get('amount') is None:
         return jsonify({'error': 'name ve amount zorunlu'}), 400
+    next_date = data.get('next_amount_effective_date')
+    if next_date:
+        try:
+            effective_date = datetime.date.fromisoformat(next_date)
+        except (ValueError, TypeError):
+            return jsonify({'error': 'Invalid next_amount_effective_date'}), 400
+        if effective_date < datetime.date.today():
+            return jsonify({'error': 'Planlanmış zam tarihi geçmiş olamaz.'}), 400
 
     sub = db.create_subscription(g.current_user['id'], **data)
     db.create_notification(g.current_user['id'], 'subscription_added',
@@ -450,7 +458,16 @@ def update_subscription(sub_id):
     sub = db.get_subscription_by_id(sub_id)
     if not sub or sub['user_id'] != g.current_user['id'] or sub.get('deleted_at'):
         return jsonify({'error': 'Not found'}), 404
-    updated = db.update_subscription(sub_id, **(request.get_json(force=True, silent=True) or {}))
+    payload = request.get_json(force=True, silent=True) or {}
+    next_date = payload.get('next_amount_effective_date')
+    if next_date:
+        try:
+            effective_date = datetime.date.fromisoformat(next_date)
+        except (ValueError, TypeError):
+            return jsonify({'error': 'Invalid next_amount_effective_date'}), 400
+        if effective_date < datetime.date.today():
+            return jsonify({'error': 'Planlanmış zam tarihi geçmiş olamaz.'}), 400
+    updated = db.update_subscription(sub_id, **payload)
     return jsonify({'subscription': updated})
 
 @app.route('/api/subscriptions/<int:sub_id>', methods=['DELETE'])
@@ -461,6 +478,24 @@ def delete_subscription(sub_id):
         return jsonify({'error': 'Not found'}), 404
     db.delete_subscription(sub_id)
     return jsonify({'success': True})
+
+@app.route('/api/subscriptions/<int:sub_id>/cancel-reminder', methods=['POST'])
+@login_required
+def set_cancel_reminder(sub_id):
+    uid = g.current_user['id']
+    sub = db.get_subscription_by_id(sub_id)
+    if not sub or sub['user_id'] != uid or sub.get('deleted_at'):
+        return jsonify({'error': 'Not found'}), 404
+    active = bool(request.json.get('active', True))
+    db.update_subscription(sub_id, cancel_reminder=1 if active else 0)
+    if active:
+        db.create_notification(
+            uid, 'cancel_reminder',
+            f"{sub['name']} İptal Hatırlatıcısı",
+            f"{sub['name']} için iptal hatırlatıcısı ayarlandı. Yenileme tarihi: {sub['renewal_date']}",
+            sub_id
+        )
+    return jsonify({'success': True, 'active': active})
 
 # -----------------------------------------------------------------------------
 # NOTIFICATION ROUTES
@@ -492,6 +527,12 @@ def mark_all_read():
     count = db.mark_all_notifications_read(g.current_user['id'])
     return jsonify({'marked_read': count})
 
+@app.route('/api/notifications/clear-read', methods=['POST'])
+@login_required
+def clear_read_notifications():
+    count = db.delete_read_notifications(g.current_user['id'])
+    return jsonify({'deleted': count})
+
 @app.route('/api/notifications/unread-count', methods=['GET'])
 @login_required
 def unread_count():
@@ -505,6 +546,12 @@ def unread_count():
 @login_required
 def update_user():
     data = request.get_json(force=True, silent=True) or {}
+    age = data.get('age')
+    if age is not None:
+        if not isinstance(age, int) or isinstance(age, bool):
+            return jsonify({'error': 'Yaş tam sayı olmalıdır.'}), 400
+        if age < 0 or age > 150:
+            return jsonify({'error': 'Yaş 0 ile 150 arasında olmalıdır.'}), 400
     user = db.update_user(g.current_user['id'], **data)
     return jsonify({'user': _user_response(user)})
 

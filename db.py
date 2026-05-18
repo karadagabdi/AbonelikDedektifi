@@ -59,6 +59,7 @@ class Database:
             ('next_amount', 'REAL DEFAULT NULL'),
             ('next_amount_effective_date', 'DATE DEFAULT NULL'),
             ('deleted_at', 'DATE DEFAULT NULL'),
+            ('cancel_reminder', 'INTEGER DEFAULT 0'),
         ]:
             if col not in existing_sub_cols:
                 cursor.execute(f'ALTER TABLE subscriptions ADD COLUMN {col} {definition}')
@@ -334,10 +335,12 @@ class Database:
                 ph.amount                                   AS paid_amount,
                 ph.currency                                 AS paid_currency,
                 ph.paid_at,
+                ph.subscription_id                          AS subscription_id,
                 s.id                                        AS sub_id,
                 COALESCE(s.name, '[Silindi]')               AS name,
                 COALESCE(s.icon, 'subscriptions')           AS icon,
                 COALESCE(s.color, '#6b7280')                AS color,
+                COALESCE(s.category, 'other')               AS category,
                 COALESCE(s.frequency, 'monthly')            AS frequency,
                 CASE WHEN s.deleted_at IS NOT NULL THEN 1 ELSE 0 END AS is_deleted
             FROM payment_history ph
@@ -347,7 +350,7 @@ class Database:
         ''', (user_id, current_month))
         result = [dict(row) for row in cursor.fetchall()]
         conn.close()
-        return result
+        return self._unique_payments_by_period(result, 'subscription_id')
 
     def get_paid_this_month_count(self, user_id: int) -> int:
         """Count distinct subscriptions with a payment recorded this calendar month."""
@@ -355,9 +358,11 @@ class Database:
         conn = self._connect()
         cursor = conn.cursor()
         cursor.execute('''
-            SELECT COUNT(DISTINCT subscription_id)
-            FROM payment_history
-            WHERE user_id = ? AND strftime('%Y-%m', paid_at) = ?
+            SELECT COUNT(DISTINCT ph.subscription_id)
+            FROM payment_history ph
+            JOIN subscriptions s ON s.id = ph.subscription_id
+            WHERE ph.user_id = ? AND strftime('%Y-%m', ph.paid_at) = ?
+              AND s.status = 'active' AND s.deleted_at IS NULL
         ''', (user_id, current_month))
         result = cursor.fetchone()
         conn.close()
@@ -390,21 +395,23 @@ class Database:
         allowed = {'name', 'description', 'amount', 'currency', 'frequency',
                    'category', 'status', 'payment_method', 'renewal_date',
                    'trial_end_date', 'icon', 'color', 'notes',
-                   'next_amount', 'next_amount_effective_date'}
+                   'next_amount', 'next_amount_effective_date', 'cancel_reminder'}
         updates = {k: v for k, v in kwargs.items() if k in allowed}
         if not updates:
             return self.get_subscription_by_id(sub_id)
 
         old_sub = self.get_subscription_by_id(sub_id)
         if old_sub and 'amount' in updates and updates['amount'] != old_sub['amount']:
-            conn = self._connect()
-            cursor = conn.cursor()
-            cursor.execute(
-                'INSERT INTO price_history (subscription_id, old_amount, new_amount) VALUES (?, ?, ?)',
-                (sub_id, old_sub['amount'], updates['amount'])
-            )
-            conn.commit()
-            conn.close()
+            new_amount = updates['amount']
+            old_amount = old_sub['amount']
+            if new_amount > old_amount:
+                updates['next_amount'] = new_amount
+                if not updates.get('next_amount_effective_date'):
+                    updates['next_amount_effective_date'] = old_sub.get('renewal_date')
+                updates.pop('amount', None)
+            else:
+                updates['next_amount'] = None
+                updates['next_amount_effective_date'] = None
 
         set_clause = ', '.join(f'{k} = ?' for k in updates)
         conn = self._connect()
@@ -474,17 +481,8 @@ class Database:
 
     def get_current_month_paid(self, user_id: int) -> float:
         """Sum of payments recorded in payment_history for the current calendar month."""
-        current_month = datetime.date.today().strftime('%Y-%m')
-        conn = self._connect()
-        cursor = conn.cursor()
-        cursor.execute('''
-            SELECT COALESCE(SUM(amount), 0)
-            FROM payment_history
-            WHERE user_id = ? AND strftime('%Y-%m', paid_at) = ?
-        ''', (user_id, current_month))
-        result = cursor.fetchone()
-        conn.close()
-        return result[0] or 0.0
+        payments = self.get_paid_this_month_all(user_id)
+        return sum((p.get('paid_amount') or 0) for p in payments)
 
     @staticmethod
     def _period_bounds(target_date: datetime.date, frequency: str) -> tuple[datetime.date, datetime.date]:
@@ -534,6 +532,24 @@ class Database:
         ''', (user_id, subscription_id, amount, currency, paid_at.isoformat()))
         conn.commit()
         conn.close()
+
+    def _unique_payments_by_period(self, payments: list, sub_id_key: str = 'subscription_id') -> list:
+        unique = []
+        seen = set()
+        for row in payments:
+            try:
+                paid_date = datetime.date.fromisoformat(row['paid_at'])
+            except (ValueError, TypeError):
+                unique.append(row)
+                continue
+            frequency = row.get('frequency') or 'monthly'
+            period_start, period_end = self._period_bounds(paid_date, frequency)
+            key = (row.get(sub_id_key), period_start.isoformat(), period_end.isoformat())
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(row)
+        return unique
 
     @staticmethod
     def _advance_renewal_date(renewal_date: datetime.date, frequency: str) -> datetime.date:
@@ -644,27 +660,15 @@ class Database:
         return newly_paid
 
     def get_category_breakdown(self, user_id):
-        conn = self._connect()
-        cursor = conn.cursor()
-        cursor.execute('''
-            SELECT
-                category,
-                COUNT(*) as count,
-                SUM(
-                    CASE frequency
-                        WHEN 'monthly' THEN amount
-                        WHEN 'annual'  THEN amount / 12
-                        WHEN 'weekly'  THEN amount * 4.33
-                        ELSE amount
-                    END
-                ) as monthly_total
-            FROM subscriptions
-            WHERE user_id = ? AND status = 'active' AND deleted_at IS NULL
-            GROUP BY category
-            ORDER BY monthly_total DESC
-        ''', (user_id,))
-        result = [dict(row) for row in cursor.fetchall()]
-        conn.close()
+        payments = self.get_paid_this_month_all(user_id)
+        breakdown = {}
+        for p in payments:
+            category = p.get('category') or 'other'
+            entry = breakdown.setdefault(category, {'category': category, 'count': 0, 'monthly_total': 0})
+            entry['count'] += 1
+            entry['monthly_total'] += p.get('paid_amount') or 0
+        result = list(breakdown.values())
+        result.sort(key=lambda r: r['monthly_total'], reverse=True)
         return result
 
     def get_price_history(self, subscription_id):
@@ -813,6 +817,15 @@ class Database:
             'UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0',
             (user_id,)
         )
+        conn.commit()
+        affected = cursor.rowcount
+        conn.close()
+        return affected
+
+    def delete_read_notifications(self, user_id):
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM notifications WHERE user_id = ? AND is_read = 1', (user_id,))
         conn.commit()
         affected = cursor.rowcount
         conn.close()
@@ -1011,6 +1024,14 @@ class Database:
             ('trial_ending', 'Scribd',           'Deneme 20 Mayıs\'ta bitiyor. İptal etmezseniz ₺99.99 tahsil edilecek.', scribd_id),
         ]:
             self.create_notification(user_id, type_, title, message, sub_id)
+
+        demo_types = ['renewal', 'price_change', 'trial_ending', 'payment_success', 'payment_failed']
+        demo_titles = ['Netflix', 'Spotify', 'Adobe', 'iCloud', 'YouTube Premium', 'Notion', 'Hulu', 'Scribd']
+        for i in range(27):
+            type_ = demo_types[i % len(demo_types)]
+            title = demo_titles[i % len(demo_titles)]
+            message = f"Ornek bildirim {i + 1}: {title} guncellemesi."
+            self.create_notification(user_id, type_, title, message, None)
 
     # -------------------------------------------------------------------------
     # GMAIL TOKENS

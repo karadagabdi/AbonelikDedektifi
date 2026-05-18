@@ -59,7 +59,7 @@ const TRANSLATIONS = {
         subscriptions_found: "abonelik bulundu", confirm_delete: "Silmek istediğine emin misin?",
         subscription_added: "Abonelik eklendi", subscription_updated: "Abonelik güncellendi",
         subscription_deleted: "Abonelik silindi", error_occurred: "Bir hata oluştu",
-        reminder_set: "Hatırlatıcı ayarlandı", price_alert: "Fiyat Alarmı",
+        reminder_set: "Hatırlatıcı ayarlandı", reminder_cancelled: "İptal hatırlatıcısı geri alındı", price_alert: "Fiyat Alarmı",
         budget_limit: "Bütçe Limiti", spending_insights: "Harcama Analizi",
         category_entertainment: "Eğlence", category_software: "Yazılım", category_music: "Müzik",
         category_cloud: "Bulut", category_fitness: "Fitness", category_news: "Haber",
@@ -174,7 +174,7 @@ const TRANSLATIONS = {
         subscriptions_found: "subscriptions found", confirm_delete: "Are you sure you want to delete?",
         subscription_added: "Subscription added", subscription_updated: "Subscription updated",
         subscription_deleted: "Subscription deleted", error_occurred: "An error occurred",
-        reminder_set: "Reminder set", price_alert: "Price Alert", budget_limit: "Budget Limit",
+        reminder_set: "Reminder set", reminder_cancelled: "Cancel reminder reverted", price_alert: "Price Alert", budget_limit: "Budget Limit",
         spending_insights: "Spending Insights", category_entertainment: "Entertainment",
         category_software: "Software", category_music: "Music", category_cloud: "Cloud",
         category_fitness: "Fitness", category_news: "News", category_gaming: "Gaming",
@@ -459,6 +459,7 @@ const AppState = {
     tourStep: 0,
     gmailPending: [],
     gmailCurrentDetection: null,
+    cancelReminder: {},
 };
 
 // ==================== APP CONTROLLER ====================
@@ -592,6 +593,12 @@ const app = {
 
         const avatarImg = document.getElementById('user-avatar');
         if (avatarImg) avatarImg.src = avatar;
+
+        const alertsAvatar = document.getElementById('alerts-avatar');
+        if (alertsAvatar) alertsAvatar.src = avatar;
+
+        const userName = document.getElementById('user-name');
+        if (userName) userName.textContent = name;
 
         const settingsAvatar = document.getElementById('settings-avatar');
         if (settingsAvatar) settingsAvatar.src = avatar;
@@ -916,7 +923,6 @@ const app = {
         section.innerHTML = `
             <div class="flex justify-between items-center">
                 <h3 class="text-headline text-primary">${isTr ? 'Harcama Dağılımı' : 'Spending Breakdown'}</h3>
-                <span class="text-small text-on-surface-variant">${isTr ? 'Aylık tahmini' : 'Monthly estimate'}</span>
             </div>
             <div class="bg-surface-variant p-4 rounded-card space-y-4">${bars}</div>`;
     },
@@ -1156,6 +1162,10 @@ const app = {
         const container = document.getElementById('details-content');
         if (!container) return;
 
+        if (sub.cancel_reminder !== undefined) {
+            AppState.cancelReminder[sub.id] = !!sub.cancel_reminder;
+        }
+
         const symbol = sub.currency === 'USD' ? '$' : '₺';
         const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
         const t = TRANSLATIONS[AppState.language];
@@ -1172,7 +1182,7 @@ const app = {
 
         const paymentRows = payments.length === 0
             ? `<p class="text-body text-on-surface-variant text-center py-4 opacity-60">${AppState.language === 'tr' ? 'Henüz ödeme kaydı yok' : 'No payment records yet'}</p>`
-            : payments.slice(0, 6).map(p => `
+            : payments.map(p => `
                 <div class="flex justify-between items-center py-2.5 border-b border-outline-variant/20 last:border-0">
                     <div class="flex items-center gap-2">
                         <span class="material-symbols-outlined text-success" style="font-size:16px; font-variation-settings:'FILL' 1;">check_circle</span>
@@ -1186,6 +1196,14 @@ const app = {
                     </div>
                 </div>
             `).join('');
+
+        const cancelActive = !!AppState.cancelReminder?.[sub.id];
+        const cancelBtnClass = cancelActive
+            ? 'border-2 border-success bg-success text-on-success'
+            : 'border-2 border-secondary text-secondary hover:bg-secondary hover:text-on-secondary';
+        const cancelBtnText = cancelActive
+            ? (AppState.language === 'tr' ? 'İptal edilecektir' : 'Will be cancelled')
+            : t.cancel_reminder;
 
         container.innerHTML = `
             <section class="flex flex-col items-center text-center">
@@ -1241,8 +1259,8 @@ const app = {
             </section>
 
             <div class="space-y-3 pb-4">
-                <button onclick="app.setCancelReminder(${sub.id})" class="w-full py-4 rounded-button border-2 border-secondary text-secondary font-headline hover:bg-secondary hover:text-on-secondary transition-all touch-feedback">
-                    ${t.cancel_reminder}
+                <button id="cancel-reminder-btn" onclick="app.setCancelReminder(${sub.id})" class="w-full py-4 rounded-button font-headline transition-all touch-feedback ${cancelBtnClass}">
+                    ${cancelBtnText}
                 </button>
                 <button onclick="app.showDeleteModal(${sub.id})" class="w-full py-3 rounded-button border border-error text-error font-title hover:bg-error hover:text-on-error transition-all touch-feedback">
                     ${t.delete}
@@ -1315,6 +1333,16 @@ const app = {
         if (id) {
             const nextAmountVal = document.getElementById('sub-next-amount')?.value.trim();
             const nextDateVal = document.getElementById('sub-next-amount-date')?.value.trim();
+            if (nextDateVal) {
+                const nextIso = this.displayToIso(nextDateVal);
+                const todayIso = new Date().toISOString().slice(0, 10);
+                if (nextIso && nextIso < todayIso) {
+                    this.showToast(AppState.language === 'tr'
+                        ? 'Planlanmış zam tarihi geçmiş olamaz.'
+                        : 'Scheduled price date cannot be in the past.');
+                    return;
+                }
+            }
             sub.next_amount = nextAmountVal ? parseFloat(nextAmountVal) : null;
             sub.next_amount_effective_date = nextDateVal ? this.displayToIso(nextDateVal) : null;
         }
@@ -1503,9 +1531,9 @@ const app = {
     },
 
     createNotificationCard(notif, index = 0, isHistory = false) {
-        const icons = { renewal: 'notifications', price_change: 'trending_up', trial_ending: 'schedule', payment_success: 'check_circle', payment_failed: 'error', subscription_added: 'add_circle', payment_processed: 'check_circle' };
-        const colors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary', payment_processed: 'success' };
-        const bgColors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary', payment_processed: 'success' };
+        const icons = { renewal: 'notifications', price_change: 'trending_up', trial_ending: 'schedule', payment_success: 'check_circle', payment_failed: 'error', subscription_added: 'add_circle', payment_processed: 'check_circle', cancel_reminder: 'cancel' };
+        const colors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary', payment_processed: 'success', cancel_reminder: 'error' };
+        const bgColors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary', payment_processed: 'success', cancel_reminder: 'error' };
 
         const icon = icons[notif.type] || 'notifications';
         const color = colors[notif.type] || 'primary';
@@ -1675,6 +1703,54 @@ const app = {
         }
     },
 
+    openMarkAllReadModal() {
+        const modal = document.getElementById('mark-read-modal');
+        if (!modal) return;
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+    },
+
+    closeMarkAllReadModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('mark-read-modal');
+        if (modal) modal.classList.remove('active');
+        document.body.style.overflow = '';
+    },
+
+    async confirmMarkAllRead() {
+        this.closeMarkAllReadModal();
+        await this.markAllRead();
+    },
+
+    openClearHistoryModal() {
+        const modal = document.getElementById('clear-history-modal');
+        if (!modal) return;
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+    },
+
+    closeClearHistoryModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const modal = document.getElementById('clear-history-modal');
+        if (modal) modal.classList.remove('active');
+        document.body.style.overflow = '';
+    },
+
+    async confirmClearHistory() {
+        this.closeClearHistoryModal();
+        try {
+            await API.post('/notifications/clear-read');
+            await this.renderNotifications();
+            this.showToast(AppState.language === 'tr'
+                ? 'Geçmiş bildirimler silindi'
+                : 'History cleared');
+        } catch (e) {
+            this.showToast(AppState.language === 'tr'
+                ? 'Geçmiş silinemedi'
+                : 'Could not clear history');
+        }
+    },
+
     // --- Scan ---
     handleDragOver(event) {
         event.preventDefault();
@@ -1821,8 +1897,34 @@ const app = {
     },
 
 
-    setCancelReminder(id) {
-        this.showToast(TRANSLATIONS[AppState.language].reminder_set);
+    async setCancelReminder(id) {
+        const newActive = !AppState.cancelReminder[id];
+        const btn = document.getElementById('cancel-reminder-btn');
+        if (btn) btn.disabled = true;
+        try {
+            await API.post(`/subscriptions/${id}/cancel-reminder`, { active: newActive });
+            AppState.cancelReminder[id] = newActive;
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.toggle('border-success', newActive);
+                btn.classList.toggle('bg-success', newActive);
+                btn.classList.toggle('text-on-success', newActive);
+                btn.classList.toggle('border-secondary', !newActive);
+                btn.classList.toggle('text-secondary', !newActive);
+                btn.classList.toggle('hover:bg-secondary', !newActive);
+                btn.classList.toggle('hover:text-on-secondary', !newActive);
+                btn.textContent = newActive
+                    ? (AppState.language === 'tr' ? 'İptal edilecektir' : 'Will be cancelled')
+                    : TRANSLATIONS[AppState.language].cancel_reminder;
+            }
+            this.showToast(newActive
+                ? TRANSLATIONS[AppState.language].reminder_set
+                : TRANSLATIONS[AppState.language].reminder_cancelled);
+            if (newActive) Store.refreshNotificationBadge();
+        } catch (error) {
+            if (btn) btn.disabled = false;
+            this.showToast(TRANSLATIONS[AppState.language].error_occurred);
+        }
     },
 
     toggleFilterSheet() {
@@ -1884,11 +1986,26 @@ const app = {
     async saveProfileEdit() {
         const name = document.getElementById('profile-name').value.trim();
         if (!name) { this.showToast(TRANSLATIONS[AppState.language].name_required); return; }
+
+        const ageRaw = document.getElementById('profile-age').value.trim();
+        if (ageRaw !== '') {
+            const isTr = AppState.language === 'tr';
+            if (!/^\d+$/.test(ageRaw)) {
+                this.showToast(isTr ? 'Yaş tam sayı olmalıdır' : 'Age must be a whole number');
+                return;
+            }
+            const ageNum = parseInt(ageRaw, 10);
+            if (ageNum < 0 || ageNum > 150) {
+                this.showToast(isTr ? 'Yaş 0 ile 150 arasında olmalıdır' : 'Age must be between 0 and 150');
+                return;
+            }
+        }
+
         const updates = {
             name,
             surname: document.getElementById('profile-surname').value.trim(),
             gender: document.getElementById('profile-gender').value,
-            age: parseInt(document.getElementById('profile-age').value) || 0,
+            age: ageRaw !== '' ? parseInt(ageRaw, 10) : null,
         };
         try {
             const result = await API.put('/user', updates);
