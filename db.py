@@ -1,6 +1,7 @@
 import sqlite3
 import datetime
 import calendar
+import secrets
 from pathlib import Path
 
 DB_PATH = Path(__file__).parent / "subscriptions.db"
@@ -14,10 +15,11 @@ class Database:
     def _connect(self):
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
+        conn.execute('PRAGMA foreign_keys=ON')
         return conn
 
     def _init_db(self):
-        conn = sqlite3.connect(self.db_path)
+        conn = self._connect()
         cursor = conn.cursor()
 
         cursor.execute('''
@@ -54,16 +56,7 @@ class Database:
             if col not in existing_cols:
                 cursor.execute(f'ALTER TABLE users ADD COLUMN {col} {definition}')
 
-        existing_sub_cols = [row[1] for row in cursor.execute("PRAGMA table_info(subscriptions)").fetchall()]
-        for col, definition in [
-            ('next_amount', 'REAL DEFAULT NULL'),
-            ('next_amount_effective_date', 'DATE DEFAULT NULL'),
-            ('deleted_at', 'DATE DEFAULT NULL'),
-            ('cancel_reminder', 'INTEGER DEFAULT 0'),
-        ]:
-            if col not in existing_sub_cols:
-                cursor.execute(f'ALTER TABLE subscriptions ADD COLUMN {col} {definition}')
-
+        # subscriptions must be created BEFORE its ALTER checks so a fresh DB never fails
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS subscriptions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,11 +74,26 @@ class Database:
                 icon TEXT DEFAULT 'subscriptions',
                 color TEXT DEFAULT '#515e7a',
                 notes TEXT DEFAULT '',
+                next_amount REAL DEFAULT NULL,
+                next_amount_effective_date DATE DEFAULT NULL,
+                deleted_at DATE DEFAULT NULL,
+                cancel_reminder INTEGER DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             )
         ''')
+
+        # ALTER checks for existing DBs that predate the new columns
+        existing_sub_cols = [row[1] for row in cursor.execute("PRAGMA table_info(subscriptions)").fetchall()]
+        for col, definition in [
+            ('next_amount', 'REAL DEFAULT NULL'),
+            ('next_amount_effective_date', 'DATE DEFAULT NULL'),
+            ('deleted_at', 'DATE DEFAULT NULL'),
+            ('cancel_reminder', 'INTEGER DEFAULT 0'),
+        ]:
+            if col not in existing_sub_cols:
+                cursor.execute(f'ALTER TABLE subscriptions ADD COLUMN {col} {definition}')
 
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS price_history (
@@ -169,6 +177,16 @@ class Database:
                 paid_at DATE NOT NULL,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
                 FOREIGN KEY (subscription_id) REFERENCES subscriptions(id) ON DELETE CASCADE
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS oauth_states (
+                state TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                expires_at TIMESTAMP NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             )
         ''')
 
@@ -1032,6 +1050,59 @@ class Database:
             title = demo_titles[i % len(demo_titles)]
             message = f"Ornek bildirim {i + 1}: {title} guncellemesi."
             self.create_notification(user_id, type_, title, message, None)
+
+    def update_password_hash(self, user_id: int, password_hash: str) -> None:
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            'UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            (password_hash, user_id)
+        )
+        conn.commit()
+        conn.close()
+
+    # -------------------------------------------------------------------------
+    # OAUTH STATES (Gmail CSRF protection — single-use, 10-minute TTL)
+    # -------------------------------------------------------------------------
+
+    def create_oauth_state(self, user_id: int) -> str:
+        nonce = secrets.token_urlsafe(32)
+        expires_at = (datetime.datetime.now() + datetime.timedelta(minutes=10)).isoformat()
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM oauth_states WHERE expires_at < ?',
+                       (datetime.datetime.now().isoformat(),))
+        cursor.execute(
+            'INSERT INTO oauth_states (state, user_id, expires_at) VALUES (?, ?, ?)',
+            (nonce, user_id, expires_at)
+        )
+        conn.commit()
+        conn.close()
+        return nonce
+
+    def consume_oauth_state(self, state: str) -> int | None:
+        """Validate and consume a one-time OAuth nonce. Returns user_id or None."""
+        if not state:
+            return None
+        conn = self._connect()
+        cursor = conn.cursor()
+        cursor.execute(
+            'SELECT user_id, expires_at FROM oauth_states WHERE state = ?', (state,)
+        )
+        row = cursor.fetchone()
+        if not row:
+            conn.close()
+            return None
+        user_id, expires_at_str = row['user_id'], row['expires_at']
+        cursor.execute('DELETE FROM oauth_states WHERE state = ?', (state,))
+        conn.commit()
+        conn.close()
+        try:
+            if datetime.datetime.now() > datetime.datetime.fromisoformat(expires_at_str):
+                return None
+        except (ValueError, TypeError):
+            return None
+        return user_id
 
     # -------------------------------------------------------------------------
     # GMAIL TOKENS

@@ -2,6 +2,7 @@
 import os
 import json
 import hashlib
+import hmac
 import base64
 import secrets
 import datetime
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from flask import Flask, request, jsonify, g, send_from_directory, make_response, redirect
 from flask_cors import CORS
+from werkzeug.security import generate_password_hash, check_password_hash as _wz_check_hash
 
 try:
     from dotenv import load_dotenv
@@ -248,7 +250,18 @@ db = Database()
 # -----------------------------------------------------------------------------
 
 def _hash_password(password: str) -> str:
-    return hashlib.sha256(password.encode()).hexdigest()
+    return generate_password_hash(password)
+
+def _is_legacy_hash(hash_str: str) -> bool:
+    """SHA-256 hex hashes have no colons; werkzeug hashes do."""
+    return ':' not in hash_str
+
+def _check_password(password: str, stored_hash: str) -> bool:
+    if not _is_legacy_hash(stored_hash):
+        return _wz_check_hash(stored_hash, password)
+    return hmac.compare_digest(
+        stored_hash, hashlib.sha256(password.encode()).hexdigest()
+    )
 
 def generate_token(user_id: int) -> str:
     payload = {
@@ -265,7 +278,7 @@ def verify_token(token: str) -> dict | None:
     try:
         payload_b64, signature = token.split('.')
         expected = hashlib.sha256((payload_b64 + app.config['SECRET_KEY']).encode()).hexdigest()
-        if signature != expected:
+        if not hmac.compare_digest(signature, expected):
             return None
         payload = json.loads(base64.b64decode(payload_b64).decode())
         if datetime.datetime.now() > datetime.datetime.fromisoformat(payload['exp']):
@@ -326,10 +339,14 @@ def register():
 def login():
     data = request.get_json() or {}
     email = data.get('email', '').strip().lower()
+    password = data.get('password', '')
     user = db.get_user_by_email(email)
 
-    if not user or user['password_hash'] != _hash_password(data.get('password', '')):
+    if not user or not _check_password(password, user['password_hash']):
         return jsonify({'error': 'Invalid email or password'}), 401
+
+    if _is_legacy_hash(user['password_hash']):
+        db.update_password_hash(user['id'], _hash_password(password))
 
     return _auth_response(user)
 
@@ -592,7 +609,7 @@ def gmail_auth():
         scopes=GMAIL_SCOPES,
         redirect_uri=GOOGLE_REDIRECT_URI,
     )
-    state = f"{g.current_user['id']}:{secrets.token_urlsafe(16)}"
+    state = db.create_oauth_state(g.current_user['id'])
     auth_url, _ = flow.authorization_url(
         access_type='offline',
         include_granted_scopes='true',
@@ -607,17 +624,18 @@ def gmail_callback():
     if not GMAIL_AVAILABLE:
         return redirect('/?gmail_error=unavailable')
 
-    state  = request.args.get('state', '')
-    code   = request.args.get('code', '')
-    error  = request.args.get('error', '')
+    state = request.args.get('state', '')
+    code  = request.args.get('code', '')
+    error = request.args.get('error', '')
 
     if error or not code:
         return redirect(f'/?gmail_error={error or "cancelled"}')
 
-    user_id_str = state.split(':')[0] if ':' in state else ''
-    try:
-        user_id = int(user_id_str)
-    except ValueError:
+    if not state:
+        return redirect('/?gmail_error=invalid_state')
+
+    user_id = db.consume_oauth_state(state)
+    if user_id is None:
         return redirect('/?gmail_error=invalid_state')
 
     user = db.get_user_by_id(user_id)
