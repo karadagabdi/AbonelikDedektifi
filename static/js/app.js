@@ -82,7 +82,70 @@ const TRANSLATIONS = {
         filter_paid: "Ödenen", filter_unpaid: "Ödenmeyen", filter_all: "Tümü",
         no_recent_paid: "Henüz bu ay ödeme yapılmış aboneliğiniz bulunmamaktadır.",
         no_recent_paid_desc: "İlk yenileme gerçekleştiğinde burada görünecektir.",
-        paid_on: "ödendi"
+        paid_on: "ödendi",
+        create_account: "Hesap Oluştur",
+        password: "Şifre",
+        email_label: "E-posta",
+        credit_card: "Kredi Kartı",
+        bank_account: "Banka Hesabı",
+        crypto_label: "Kripto",
+        gmail_scan_title: "Gmail ile Abonelik Tara",
+        gmail_scan_subtitle: "Gelen kutunuzu otomatik tara",
+        connect: "Bağlan",
+        scan_btn: "Tara",
+        not_scanned_yet: "Henüz taranmadı",
+        last_scan: "Son tarama",
+        status_filter: "Durum",
+        status_cancelled_label: "İptal",
+        payment_freq_label: "Ödeme Sıklığı",
+        sort_by: "Sıralama",
+        sort_renewal: "Yenileme Tarihine Göre",
+        sort_amount_desc: "En Yüksek Tutar",
+        sort_amount_asc: "En Düşük Tutar",
+        sort_name_az: "İsme Göre (A-Z)",
+        max_amount_label: "Maksimum Tutar (₺)",
+        all_amounts: "Tümü",
+        reset: "Sıfırla",
+        apply: "Uygula",
+        filter_title: "Filtrele",
+        edit_payment: "Ödemeyi Düzenle",
+        payment_date_label: "Ödeme Tarihi",
+        profile_info: "Profil Bilgileri",
+        first_name_label: "İsim *",
+        last_name_label: "Soyisim",
+        gender_label: "Cinsiyet",
+        gender_unspecified: "Belirtme",
+        gender_male: "Erkek",
+        gender_female: "Kadın",
+        gender_other: "Diğer",
+        age_label: "Yaş",
+        email_change_note: "E-posta (değiştirmek için şifre gerekir)",
+        scheduled_price_title: "Gelecek Fiyat Değişikliği",
+        scheduled_price_desc: "Ödeme günü geldiğinde sistem bu yeni fiyatı otomatik olarak uygular.",
+        new_amount_label: "Yeni Tutar",
+        effective_date_label: "Geçerlilik Tarihi",
+        clear_scheduled: "Zamanlanmış değişikliği temizle",
+        gmail_detected_label: "Gmail ile Tespit Edildi",
+        gmail_detected_suffix: " isimde bir abonelik tespit edildi.",
+        gmail_add_question: "Kayıtlı aboneliklere eklensin mi?",
+        no_btn: "Hayır",
+        yes_add: "Evet, Ekle",
+        login_success: "Giriş başarılı",
+        account_created: "Hesap oluşturuldu!",
+        mark_read_success: "Tüm bildirimler okundu işaretlendi",
+        mark_read_failed: "Okunanlar işaretlenemedi",
+        gmail_connected_label: "Gmail Bağlı",
+        gmail_disconnected: "Gmail bağlantısı kesildi",
+        gmail_disconnect_failed: "Bağlantı kesilemedi",
+        name_required: "İsim zorunludur",
+        profile_updated: "Profil güncellendi",
+        profile_update_failed: "Güncelleme başarısız",
+        payment_updated: "Ödeme güncellendi",
+        enter_valid: "Lütfen geçerli tutar ve tarih girin",
+        already_scanned: "Bu gün için tarama zaten yapıldı",
+        no_new_subs: "Yeni abonelik tespit edilmedi",
+        scan_failed: "Tarama başarısız",
+        update_filter_label: "Tümü"
     },
     en: {
         app_name: "Subscription Detector", welcome: "Welcome", monthly_spending: "Monthly Spending",
@@ -132,7 +195,70 @@ const TRANSLATIONS = {
         filter_paid: "Paid", filter_unpaid: "Unpaid", filter_all: "All",
         no_recent_paid: "No payments recorded this month yet.",
         no_recent_paid_desc: "Your first renewal will appear here.",
-        paid_on: "paid on"
+        paid_on: "paid on",
+        create_account: "Create Account",
+        password: "Password",
+        email_label: "Email",
+        credit_card: "Credit Card",
+        bank_account: "Bank Account",
+        crypto_label: "Crypto",
+        gmail_scan_title: "Scan with Gmail",
+        gmail_scan_subtitle: "Auto-scan your inbox",
+        connect: "Connect",
+        scan_btn: "Scan",
+        not_scanned_yet: "Not scanned yet",
+        last_scan: "Last scan",
+        status_filter: "Status",
+        status_cancelled_label: "Cancelled",
+        payment_freq_label: "Payment Frequency",
+        sort_by: "Sort",
+        sort_renewal: "By Renewal Date",
+        sort_amount_desc: "Highest Amount",
+        sort_amount_asc: "Lowest Amount",
+        sort_name_az: "By Name (A-Z)",
+        max_amount_label: "Max Amount (₺)",
+        all_amounts: "All",
+        reset: "Reset",
+        apply: "Apply",
+        filter_title: "Filter",
+        edit_payment: "Edit Payment",
+        payment_date_label: "Payment Date",
+        profile_info: "Profile Info",
+        first_name_label: "Name *",
+        last_name_label: "Last Name",
+        gender_label: "Gender",
+        gender_unspecified: "Not specified",
+        gender_male: "Male",
+        gender_female: "Female",
+        gender_other: "Other",
+        age_label: "Age",
+        email_change_note: "Email (password required to change)",
+        scheduled_price_title: "Upcoming Price Change",
+        scheduled_price_desc: "The system will apply this price automatically when payment is due.",
+        new_amount_label: "New Amount",
+        effective_date_label: "Effective Date",
+        clear_scheduled: "Clear scheduled change",
+        gmail_detected_label: "Detected via Gmail",
+        gmail_detected_suffix: " subscription detected.",
+        gmail_add_question: "Add to your subscriptions?",
+        no_btn: "No",
+        yes_add: "Yes, Add",
+        login_success: "Login successful",
+        account_created: "Account created!",
+        mark_read_success: "All notifications marked as read",
+        mark_read_failed: "Failed to mark as read",
+        gmail_connected_label: "Gmail Connected",
+        gmail_disconnected: "Gmail disconnected",
+        gmail_disconnect_failed: "Failed to disconnect",
+        name_required: "Name is required",
+        profile_updated: "Profile updated",
+        profile_update_failed: "Update failed",
+        payment_updated: "Payment updated",
+        enter_valid: "Please enter a valid amount and date",
+        already_scanned: "Already scanned for today",
+        no_new_subs: "No new subscriptions detected",
+        scan_failed: "Scan failed",
+        update_filter_label: "All"
     }
 };
 
@@ -242,10 +368,10 @@ const app = {
             API.token = result.token;
             AppState.user = result.user;
             this.updateUserUI();
-            this.showToast('Login successful');
+            this.showToast(TRANSLATIONS[AppState.language].login_success);
             this.goToPage('dashboard', true);
         } catch (error) {
-            this.showToast(error.message || 'Login failed');
+            this.showToast(error.message || TRANSLATIONS[AppState.language].error_occurred);
         }
     },
 
@@ -267,7 +393,7 @@ const app = {
             this.changeLanguage(result.user.language);
             this.changeTheme(result.user.theme);
             this.updateUserUI();
-            this.showToast('Account created!');
+            this.showToast(TRANSLATIONS[AppState.language].account_created);
             this.goToPage('dashboard', true);
         } catch (error) {
             this.showToast(error.message || 'Registration failed');
@@ -504,6 +630,14 @@ const app = {
         if (langSelect) langSelect.value = AppState.language;
         const regLang = document.getElementById('reg-language');
         if (regLang) regLang.value = AppState.language;
+
+        const slider = document.getElementById('filter-max-amount');
+        const amountLabel = document.getElementById('filter-amount-val');
+        if (slider && amountLabel) {
+            amountLabel.textContent = parseInt(slider.value) >= 2000
+                ? TRANSLATIONS[AppState.language].all_amounts
+                : '₺' + slider.value;
+        }
     },
 
     async changeLanguage(lang) {
@@ -1034,13 +1168,13 @@ const app = {
         const amount = parseFloat(amountStr);
 
         if (!id || isNaN(amount) || amount <= 0 || !paidAtDisplay) {
-            this.showToast(AppState.language === 'tr' ? 'Lütfen geçerli tutar ve tarih girin' : 'Please enter a valid amount and date');
+            this.showToast(TRANSLATIONS[AppState.language].enter_valid);
             return;
         }
 
         try {
             await API.put(`/payments/${id}`, { amount, paid_at: paidAt });
-            this.showToast(AppState.language === 'tr' ? 'Ödeme güncellendi' : 'Payment updated');
+            this.showToast(TRANSLATIONS[AppState.language].payment_updated);
             this.closePaymentModal();
             await this.renderDetails();
         } catch (error) {
@@ -1281,9 +1415,9 @@ const app = {
         try {
             await API.post('/notifications/read-all');
             this.renderNotifications();
-            this.showToast('All notifications marked as read');
+            this.showToast(TRANSLATIONS[AppState.language].mark_read_success);
         } catch (error) {
-            this.showToast('Failed to mark as read');
+            this.showToast(TRANSLATIONS[AppState.language].mark_read_failed);
         }
     },
 
@@ -1395,11 +1529,17 @@ const app = {
     },
 
     showPrivacyPolicy() {
-        this.showToast('Privacy Policy - Coming Soon');
+        this.showToast(TRANSLATIONS[AppState.language].privacy_policy + ' - Coming Soon');
     },
 
     showTerms() {
-        this.showToast('Terms of Service - Coming Soon');
+        this.showToast(TRANSLATIONS[AppState.language].terms + ' - Coming Soon');
+    },
+
+    updateFilterAmountLabel(input) {
+        const val = input.value;
+        document.getElementById('filter-amount-val').textContent =
+            val == 2000 ? TRANSLATIONS[AppState.language].all_amounts : '₺' + val;
     },
 
     // --- Utilities ---
@@ -1482,7 +1622,7 @@ const app = {
         document.querySelectorAll('.filter-freq').forEach(cb => { cb.checked = cb.value === 'monthly' || cb.value === 'annual'; });
         document.getElementById('filter-sort').value = 'renewal_date';
         document.getElementById('filter-max-amount').value = 2000;
-        document.getElementById('filter-amount-val').textContent = 'Tümü';
+        document.getElementById('filter-amount-val').textContent = TRANSLATIONS[AppState.language].all_amounts;
         this._syncPaymentFilterChips();
     },
 
@@ -1519,7 +1659,7 @@ const app = {
 
     async saveProfileEdit() {
         const name = document.getElementById('profile-name').value.trim();
-        if (!name) { this.showToast('İsim zorunludur'); return; }
+        if (!name) { this.showToast(TRANSLATIONS[AppState.language].name_required); return; }
         const updates = {
             name,
             surname: document.getElementById('profile-surname').value.trim(),
@@ -1531,9 +1671,9 @@ const app = {
             AppState.user = { ...AppState.user, ...result.user };
             this.updateUserUI();
             this.closeProfileEdit();
-            this.showToast(AppState.language === 'tr' ? 'Profil güncellendi' : 'Profile updated');
+            this.showToast(TRANSLATIONS[AppState.language].profile_updated);
         } catch (e) {
-            this.showToast(AppState.language === 'tr' ? 'Güncelleme başarısız' : 'Update failed');
+            this.showToast(TRANSLATIONS[AppState.language].profile_update_failed);
         }
     },
 
@@ -1652,7 +1792,7 @@ const app = {
             conn.classList.remove('hidden');
 
             const emailLabel = document.getElementById('gmail-email-label');
-            if (emailLabel) emailLabel.textContent = status.gmail_email || 'Gmail Bağlı';
+            if (emailLabel) emailLabel.textContent = status.gmail_email || TRANSLATIONS[AppState.language].gmail_connected_label;
 
             const lastScanLabel = document.getElementById('gmail-last-scan-label');
             if (lastScanLabel) {
@@ -1660,9 +1800,10 @@ const app = {
                     const d = new Date(status.last_scan_at);
                     const day = String(d.getDate()).padStart(2, '0');
                     const mon = String(d.getMonth() + 1).padStart(2, '0');
-                    lastScanLabel.textContent = `Son tarama: ${day}/${mon}/${d.getFullYear()} ${d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+                    const locale = AppState.language === 'tr' ? 'tr-TR' : 'en-US';
+                    lastScanLabel.textContent = `${TRANSLATIONS[AppState.language].last_scan}: ${day}/${mon}/${d.getFullYear()} ${d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
                 } else {
-                    lastScanLabel.textContent = 'Henüz taranmadı';
+                    lastScanLabel.textContent = TRANSLATIONS[AppState.language].not_scanned_yet;
                 }
             }
 
@@ -1684,7 +1825,7 @@ const app = {
             if (error) { this.showToast(error); return; }
             window.location.href = auth_url;
         } catch (e) {
-            this.showToast(e.message || 'Gmail bağlantısı başlatılamadı');
+            this.showToast(e.message || TRANSLATIONS[AppState.language].scan_failed);
         }
     },
 
@@ -1699,7 +1840,7 @@ const app = {
             if (bar) bar.classList.add('hidden');
 
             if (result.already_scanned) {
-                if (!silent) this.showToast('Bu gün için tarama zaten yapıldı (23:55 penceresi)');
+                if (!silent) this.showToast(TRANSLATIONS[AppState.language].already_scanned);
                 const { pending } = await API.get('/gmail/pending');
                 if (pending && pending.length > 0) {
                     AppState.gmailPending = pending;
@@ -1713,7 +1854,8 @@ const app = {
                 const now = new Date();
                 const nd = String(now.getDate()).padStart(2, '0');
                 const nm = String(now.getMonth() + 1).padStart(2, '0');
-                lastScanLabel.textContent = `Son tarama: ${nd}/${nm}/${now.getFullYear()} ${now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}`;
+                const locale = AppState.language === 'tr' ? 'tr-TR' : 'en-US';
+                lastScanLabel.textContent = `${TRANSLATIONS[AppState.language].last_scan}: ${nd}/${nm}/${now.getFullYear()} ${now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
             }
 
             if (result.new_detections > 0) {
@@ -1722,11 +1864,11 @@ const app = {
                 this._updateGmailBadge(AppState.gmailPending.length);
                 this._showNextGmailDetection();
             } else if (!silent) {
-                this.showToast('Yeni abonelik tespit edilmedi');
+                this.showToast(TRANSLATIONS[AppState.language].no_new_subs);
             }
         } catch (e) {
             if (bar) bar.classList.add('hidden');
-            if (!silent) this.showToast(e.message || 'Tarama başarısız');
+            if (!silent) this.showToast(e.message || TRANSLATIONS[AppState.language].scan_failed);
         } finally {
             if (scanBtn) {
                 scanBtn.disabled = false;
@@ -1821,10 +1963,10 @@ const app = {
     async gmailDisconnect() {
         try {
             await API.post('/gmail/disconnect', {});
-            this.showToast('Gmail bağlantısı kesildi');
+            this.showToast(TRANSLATIONS[AppState.language].gmail_disconnected);
             this._applyGmailStatus({ connected: false });
         } catch (e) {
-            this.showToast('Bağlantı kesilemedi');
+            this.showToast(TRANSLATIONS[AppState.language].gmail_disconnect_failed);
         }
     },
 };

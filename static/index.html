@@ -44,22 +44,20 @@
 
                 <form id="login-form" class="space-y-5" onsubmit="app.login(event)">
                     <div class="space-y-2">
-                        <label class="text-label text-on-surface-variant uppercase">Email</label>
+                        <label class="text-label text-on-surface-variant uppercase" data-i18n="email_label">E-posta</label>
                         <input type="email" id="login-email" required
                                class="w-full px-4 py-3 rounded-button text-body border border-outline-variant focus:border-secondary focus:outline-none transition-colors"
-                               style="background-color:#000000 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; caret-color:#ffffff;"
                                placeholder="your@email.com">
                     </div>
                     <div class="space-y-2">
-                        <label class="text-label text-on-surface-variant uppercase">Password</label>
+                        <label class="text-label text-on-surface-variant uppercase" data-i18n="password">Şifre</label>
                         <input type="password" id="login-password" required minlength="6"
                                class="w-full px-4 py-3 rounded-button text-body border border-outline-variant focus:border-secondary focus:outline-none transition-colors"
-                               style="background-color:#000000 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; caret-color:#ffffff;"
                                placeholder="••••••">
                     </div>
-                    <button type="submit" 
+                    <button type="submit"
                             class="w-full py-4 bg-secondary text-on-secondary rounded-button font-title text-center touch-feedback shadow-lg">
-                        <span id="login-btn-text">Login</span>
+                        <span id="login-btn-text" data-i18n="login">Giriş Yap</span>
                     </button>
                 </form>
 
@@ -91,41 +89,38 @@
                     <div class="w-16 h-16 rounded-2xl bg-primary-container flex items-center justify-center mx-auto mb-4">
                         <span class="material-symbols-outlined text-on-primary-container text-3xl">person_add</span>
                     </div>
-                    <h1 class="text-display font-bold text-primary">Create Account</h1>
+                    <h1 class="text-display font-bold text-primary" data-i18n="create_account">Hesap Oluştur</h1>
                 </div>
 
                 <form id="register-form" class="space-y-5" onsubmit="app.register(event)">
                     <div class="space-y-2">
-                        <label class="text-label text-on-surface-variant uppercase">Name</label>
+                        <label class="text-label text-on-surface-variant uppercase" data-i18n="name">İsim</label>
                         <input type="text" id="reg-name" required
-                               class="w-full px-4 py-3 rounded-button text-body border border-outline-variant focus:border-secondary focus:outline-none transition-colors"
-                               style="background-color:#000000 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; caret-color:#ffffff;">
+                               class="w-full px-4 py-3 rounded-button text-body border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                     </div>
                     <div class="space-y-2">
-                        <label class="text-label text-on-surface-variant uppercase">Email</label>
+                        <label class="text-label text-on-surface-variant uppercase" data-i18n="email_label">E-posta</label>
                         <input type="email" id="reg-email" required
-                               class="w-full px-4 py-3 rounded-button text-body border border-outline-variant focus:border-secondary focus:outline-none transition-colors"
-                               style="background-color:#000000 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; caret-color:#ffffff;">
+                               class="w-full px-4 py-3 rounded-button text-body border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                     </div>
                     <div class="space-y-2">
-                        <label class="text-label text-on-surface-variant uppercase">Password</label>
+                        <label class="text-label text-on-surface-variant uppercase" data-i18n="password">Şifre</label>
                         <input type="password" id="reg-password" required minlength="6"
-                               class="w-full px-4 py-3 rounded-button text-body border border-outline-variant focus:border-secondary focus:outline-none transition-colors"
-                               style="background-color:#000000 !important; color:#ffffff !important; -webkit-text-fill-color:#ffffff !important; caret-color:#ffffff;">
+                               class="w-full px-4 py-3 rounded-button text-body border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <select id="reg-language" class="px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant">
-                            <option value="tr">Turkish</option>
-                            <option value="en">English</option>
+                            <option value="tr" data-i18n="turkish">Türkçe</option>
+                            <option value="en" data-i18n="english">English</option>
                         </select>
                         <select id="reg-theme" class="px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant">
-                            <option value="dark">Dark</option>
-                            <option value="light">Light</option>
+                            <option value="dark" data-i18n="dark">Koyu</option>
+                            <option value="light" data-i18n="light">Açık</option>
                         </select>
                     </div>
-                    <button type="submit" 
+                    <button type="submit"
                             class="w-full py-4 bg-secondary text-on-secondary rounded-button font-title text-center touch-feedback shadow-lg">
-                        <span id="reg-btn-text">Register</span>
+                        <span id="reg-btn-text" data-i18n="register">Kayıt Ol</span>
                     </button>
                 </form>
 
@@ -325,7 +320,7 @@
             <div class="flex gap-3">
                 <div class="flex-1 relative">
                     <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-                    <input type="text" id="sub-search" class="w-full pl-10 pr-4 py-3 rounded-button text-body border border-outline-variant focus:border-secondary focus:outline-none transition-colors bg-white text-black dark:bg-black dark:text-white" placeholder="Search subscriptions...">
+                    <input type="text" id="sub-search" class="w-full pl-10 pr-4 py-3 rounded-button text-body border border-outline-variant focus:border-secondary focus:outline-none transition-colors" data-i18n-placeholder="search" placeholder="Ara...">
                 </div>
                 <button onclick="app.toggleFilterSheet()" class="w-12 h-12 bg-surface-variant rounded-button flex items-center justify-center border border-outline-variant touch-feedback">
                     <span class="material-symbols-outlined text-primary">filter_list</span>
@@ -340,10 +335,10 @@
                         <span class="material-symbols-outlined" style="color:#ea4335; font-variation-settings:'FILL' 1; font-size:22px">mail</span>
                     </div>
                     <div class="flex-1 min-w-0">
-                        <p class="text-label font-semibold text-primary">Gmail ile Abonelik Tara</p>
-                        <p class="text-micro text-on-surface-variant">Gelen kutunuzu otomatik tara</p>
+                        <p class="text-label font-semibold text-primary" data-i18n="gmail_scan_title">Gmail ile Abonelik Tara</p>
+                        <p class="text-micro text-on-surface-variant" data-i18n="gmail_scan_subtitle">Gelen kutunuzu otomatik tara</p>
                     </div>
-                    <button onclick="app.gmailConnect()" class="px-4 py-2 bg-secondary text-on-secondary rounded-button text-label font-semibold touch-feedback shrink-0">
+                    <button onclick="app.gmailConnect()" class="px-4 py-2 bg-secondary text-on-secondary rounded-button text-label font-semibold touch-feedback shrink-0" data-i18n="connect">
                         Bağlan
                     </button>
                 </div>
@@ -363,7 +358,7 @@
                         <div class="flex items-center gap-2 shrink-0">
                             <button id="gmail-scan-btn" onclick="app.gmailScan()" class="px-3 py-2 bg-primary-container text-on-primary-container rounded-button text-micro font-semibold touch-feedback flex items-center gap-1">
                                 <span class="material-symbols-outlined" style="font-size:14px">refresh</span>
-                                Tara
+                                <span data-i18n="scan_btn">Tara</span>
                             </button>
                             <button onclick="app.gmailDisconnect()" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface transition-colors touch-feedback" title="Bağlantıyı kes">
                                 <span class="material-symbols-outlined text-on-surface-variant" style="font-size:18px">link_off</span>
@@ -376,7 +371,7 @@
                             <div class="flex-1 h-1.5 bg-outline-variant rounded-full overflow-hidden">
                                 <div class="h-full bg-secondary rounded-full animate-pulse" style="width:60%"></div>
                             </div>
-                            <span class="text-micro text-on-surface-variant">Taranıyor...</span>
+                            <span class="text-micro text-on-surface-variant" data-i18n="scanning">Taranıyor...</span>
                         </div>
                     </div>
                 </div>
@@ -384,11 +379,11 @@
 
             <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1" id="payment-filters">
                 <button class="payment-filter-btn px-4 py-2 rounded-chip bg-secondary text-on-secondary text-label whitespace-nowrap touch-feedback" data-payment="all"
-                        onclick="app.setPaymentFilter(null)">Tümü</button>
+                        onclick="app.setPaymentFilter(null)" data-i18n="filter_all">Tümü</button>
                 <button class="payment-filter-btn px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-payment="paid"
-                        onclick="app.setPaymentFilter('paid')">Ödenen</button>
+                        onclick="app.setPaymentFilter('paid')" data-i18n="filter_paid">Ödenen</button>
                 <button class="payment-filter-btn px-4 py-2 rounded-chip bg-surface-variant text-primary text-label whitespace-nowrap border border-outline-variant touch-feedback" data-payment="unpaid"
-                        onclick="app.setPaymentFilter('unpaid')">Ödenmeyen</button>
+                        onclick="app.setPaymentFilter('unpaid')" data-i18n="filter_unpaid">Ödenmeyen</button>
             </div>
 
             <div class="flex gap-2 overflow-x-auto no-scrollbar pb-2" id="category-filters">
@@ -466,26 +461,26 @@
                 </div>
 
                 <div class="space-y-2">
-                    <label class="text-label text-on-surface-variant uppercase" data-i18n="category">Category</label>
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="category">Kategori</label>
                     <select id="sub-category" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors appearance-none">
-                        <option value="entertainment">Entertainment</option>
-                        <option value="software">Software</option>
-                        <option value="music">Music</option>
-                        <option value="cloud">Cloud</option>
-                        <option value="fitness">Fitness</option>
-                        <option value="news">News</option>
-                        <option value="gaming">Gaming</option>
-                        <option value="other">Other</option>
+                        <option value="entertainment" data-i18n="category_entertainment">Eğlence</option>
+                        <option value="software" data-i18n="category_software">Yazılım</option>
+                        <option value="music" data-i18n="category_music">Müzik</option>
+                        <option value="cloud" data-i18n="category_cloud">Bulut</option>
+                        <option value="fitness" data-i18n="category_fitness">Fitness</option>
+                        <option value="news" data-i18n="category_news">Haber</option>
+                        <option value="gaming" data-i18n="category_gaming">Oyun</option>
+                        <option value="other" data-i18n="category_other">Diğer</option>
                     </select>
                 </div>
 
                 <div class="space-y-2">
-                    <label class="text-label text-on-surface-variant uppercase" data-i18n="frequency">Frequency</label>
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="frequency">Sıklık</label>
                     <div class="grid grid-cols-4 gap-3">
-                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback active bg-secondary text-on-secondary border-secondary" data-freq="monthly" onclick="app.selectFrequency(this)">Monthly</button>
-                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback" data-freq="annual" onclick="app.selectFrequency(this)">Annual</button>
-                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback" data-freq="weekly" onclick="app.selectFrequency(this)">Weekly</button>
-                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback" data-freq="daily" onclick="app.selectFrequency(this)">Daily</button>
+                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback active bg-secondary text-on-secondary border-secondary" data-freq="monthly" onclick="app.selectFrequency(this)" data-i18n="monthly">Aylık</button>
+                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback" data-freq="annual" onclick="app.selectFrequency(this)" data-i18n="annual">Yıllık</button>
+                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback" data-freq="weekly" onclick="app.selectFrequency(this)" data-i18n="weekly">Haftalık</button>
+                        <button type="button" class="freq-btn py-3 rounded-button border border-outline-variant text-small text-primary text-center touch-feedback" data-freq="daily" onclick="app.selectFrequency(this)" data-i18n="daily">Günlük</button>
                     </div>
                     <input type="hidden" id="sub-frequency" value="monthly">
                 </div>
@@ -496,14 +491,14 @@
                 </div>
 
                 <div class="space-y-2">
-                    <label class="text-label text-on-surface-variant uppercase" data-i18n="payment_method">Payment Method</label>
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="payment_method">Ödeme Yöntemi</label>
                     <select id="sub-payment" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors appearance-none">
-                        <option value="card">Credit Card</option>
-                        <option value="bank">Bank Account</option>
+                        <option value="card" data-i18n="credit_card">Kredi Kartı</option>
+                        <option value="bank" data-i18n="bank_account">Banka Hesabı</option>
                         <option value="paypal">PayPal</option>
                         <option value="apple">Apple Pay</option>
                         <option value="google">Google Pay</option>
-                        <option value="crypto">Crypto</option>
+                        <option value="crypto" data-i18n="crypto_label">Kripto</option>
                     </select>
                 </div>
 
@@ -518,22 +513,22 @@
                     <div class="bg-surface-variant rounded-card p-4 border border-secondary/30">
                         <div class="flex items-center gap-2 mb-2">
                             <span class="material-symbols-outlined text-secondary" style="font-size:17px">schedule</span>
-                            <span class="text-label text-secondary uppercase font-bold">Gelecek Fiyat Değişikliği</span>
+                            <span class="text-label text-secondary uppercase font-bold" data-i18n="scheduled_price_title">Gelecek Fiyat Değişikliği</span>
                         </div>
-                        <p class="text-small text-on-surface-variant mb-3">Ödeme günü geldiğinde sistem bu yeni fiyatı otomatik olarak uygular.</p>
+                        <p class="text-small text-on-surface-variant mb-3" data-i18n="scheduled_price_desc">Ödeme günü geldiğinde sistem bu yeni fiyatı otomatik olarak uygular.</p>
                         <div class="grid grid-cols-2 gap-3">
                             <div class="space-y-1.5">
-                                <label class="text-label text-on-surface-variant uppercase">Yeni Tutar</label>
+                                <label class="text-label text-on-surface-variant uppercase" data-i18n="new_amount_label">Yeni Tutar</label>
                                 <input type="number" id="sub-next-amount" step="0.01" min="0" placeholder="0.00"
                                        class="w-full px-3 py-2.5 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                             </div>
                             <div class="space-y-1.5">
-                                <label class="text-label text-on-surface-variant uppercase">Geçerlilik Tarihi</label>
+                                <label class="text-label text-on-surface-variant uppercase" data-i18n="effective_date_label">Geçerlilik Tarihi</label>
                                 <input type="text" id="sub-next-amount-date" placeholder="GG/AA/YYYY" maxlength="10" oninput="app.autoFormatDate(this)"
                                        class="w-full px-3 py-2.5 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                             </div>
                         </div>
-                        <button type="button" onclick="app.clearScheduledPrice()" class="mt-2.5 text-small text-error/70 hover:text-error transition-colors">
+                        <button type="button" onclick="app.clearScheduledPrice()" class="mt-2.5 text-small text-error/70 hover:text-error transition-colors" data-i18n="clear_scheduled">
                             Zamanlanmış değişikliği temizle
                         </button>
                     </div>
@@ -680,8 +675,8 @@
                         <span class="text-body text-primary" data-i18n="language">Language</span>
                     </div>
                     <select id="settings-language" onchange="app.changeLanguage(this.value)" class="bg-transparent text-small text-secondary text-right appearance-none pr-8 relative cursor-pointer">
-                        <option value="tr">Turkish</option>
-                        <option value="en">English</option>
+                        <option value="tr" data-i18n="turkish">Türkçe</option>
+                        <option value="en" data-i18n="english">English</option>
                     </select>
                 </div>
                 <div class="p-4 flex items-center justify-between">
@@ -690,8 +685,8 @@
                         <span class="text-body text-primary" data-i18n="theme">Theme</span>
                     </div>
                     <select id="settings-theme" onchange="app.changeTheme(this.value)" class="bg-transparent text-small text-secondary text-right appearance-none pr-8 relative cursor-pointer">
-                        <option value="dark">Dark</option>
-                        <option value="light">Light</option>
+                        <option value="dark" data-i18n="dark">Koyu</option>
+                        <option value="light" data-i18n="light">Açık</option>
                     </select>
                 </div>
             </section>
@@ -800,14 +795,14 @@
     <div id="delete-modal" class="modal-overlay" onclick="app.closeDeleteModal(event)">
         <div class="modal-sheet p-6" onclick="event.stopPropagation()">
             <div class="w-12 h-1 bg-outline-variant rounded-full mx-auto mb-6"></div>
-            <h3 class="text-headline text-primary text-center mb-2" data-i18n="confirm_delete">Are you sure?</h3>
-            <p class="text-body text-on-surface-variant text-center mb-6">This action cannot be undone.</p>
+            <h3 class="text-headline text-primary text-center mb-2" data-i18n="confirm_delete">Silmek istediğine emin misin?</h3>
+            <p class="text-body text-on-surface-variant text-center mb-6" data-i18n="delete_desc">Bu işlem geri alınamaz.</p>
             <div class="flex gap-3">
                 <button onclick="app.closeDeleteModal()" class="flex-1 py-3 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant">
-                    <span data-i18n="cancel">Cancel</span>
+                    <span data-i18n="cancel">İptal</span>
                 </button>
                 <button onclick="app.confirmDelete()" class="flex-1 py-3 bg-error text-on-error rounded-button font-title touch-feedback">
-                    <span data-i18n="delete">Delete</span>
+                    <span data-i18n="delete">Sil</span>
                 </button>
             </div>
         </div>
@@ -817,23 +812,23 @@
     <div id="payment-edit-modal" class="modal-overlay" onclick="app.closePaymentModal(event)">
         <div class="modal-sheet p-6 space-y-4" onclick="event.stopPropagation()">
             <div class="w-12 h-1 bg-outline-variant rounded-full mx-auto mb-2"></div>
-            <h3 class="text-headline text-primary font-bold">Ödemeyi Düzenle</h3>
+            <h3 class="text-headline text-primary font-bold" data-i18n="edit_payment">Ödemeyi Düzenle</h3>
             <input type="hidden" id="edit-payment-id">
             <div class="space-y-3">
                 <div class="space-y-1.5">
-                    <label class="text-label text-on-surface-variant uppercase">Tutar</label>
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="amount">Tutar</label>
                     <input type="number" id="edit-payment-amount" step="0.01" min="0"
                            class="w-full px-4 py-3 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                 </div>
                 <div class="space-y-1.5">
-                    <label class="text-label text-on-surface-variant uppercase">Ödeme Tarihi</label>
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="payment_date_label">Ödeme Tarihi</label>
                     <input type="text" id="edit-payment-date" placeholder="GG/AA/YYYY" maxlength="10" oninput="app.autoFormatDate(this)"
                            class="w-full px-4 py-3 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                 </div>
             </div>
             <div class="flex gap-3 pt-2">
-                <button onclick="app.closePaymentModal()" class="flex-1 py-3 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant">İptal</button>
-                <button onclick="app.savePaymentEdit()" class="flex-1 py-3 bg-secondary text-on-secondary rounded-button font-title touch-feedback">Kaydet</button>
+                <button onclick="app.closePaymentModal()" class="flex-1 py-3 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant" data-i18n="cancel">İptal</button>
+                <button onclick="app.savePaymentEdit()" class="flex-1 py-3 bg-secondary text-on-secondary rounded-button font-title touch-feedback" data-i18n="save">Kaydet</button>
             </div>
         </div>
     </div>
@@ -842,39 +837,39 @@
     <div id="profile-modal" class="modal-overlay" onclick="app.closeProfileEdit(event)">
         <div class="modal-sheet p-6 space-y-4" onclick="event.stopPropagation()">
             <div class="w-12 h-1 bg-outline-variant rounded-full mx-auto mb-2"></div>
-            <h3 class="text-headline text-primary font-bold">Profil Bilgileri</h3>
+            <h3 class="text-headline text-primary font-bold" data-i18n="profile_info">Profil Bilgileri</h3>
             <div class="space-y-3">
                 <div>
-                    <label class="text-label text-on-surface-variant uppercase mb-1 block">İsim *</label>
+                    <label class="text-label text-on-surface-variant uppercase mb-1 block" data-i18n="first_name_label">İsim *</label>
                     <input type="text" id="profile-name" class="w-full px-4 py-3 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                 </div>
                 <div>
-                    <label class="text-label text-on-surface-variant uppercase mb-1 block">Soyisim</label>
+                    <label class="text-label text-on-surface-variant uppercase mb-1 block" data-i18n="last_name_label">Soyisim</label>
                     <input type="text" id="profile-surname" class="w-full px-4 py-3 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="text-label text-on-surface-variant uppercase mb-1 block">Cinsiyet</label>
+                        <label class="text-label text-on-surface-variant uppercase mb-1 block" data-i18n="gender_label">Cinsiyet</label>
                         <select id="profile-gender" class="w-full px-4 py-3 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors appearance-none">
-                            <option value="">Belirtme</option>
-                            <option value="male">Erkek</option>
-                            <option value="female">Kadın</option>
-                            <option value="other">Diğer</option>
+                            <option value="" data-i18n="gender_unspecified">Belirtme</option>
+                            <option value="male" data-i18n="gender_male">Erkek</option>
+                            <option value="female" data-i18n="gender_female">Kadın</option>
+                            <option value="other" data-i18n="gender_other">Diğer</option>
                         </select>
                     </div>
                     <div>
-                        <label class="text-label text-on-surface-variant uppercase mb-1 block">Yaş</label>
+                        <label class="text-label text-on-surface-variant uppercase mb-1 block" data-i18n="age_label">Yaş</label>
                         <input type="number" id="profile-age" min="1" max="120" class="w-full px-4 py-3 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                     </div>
                 </div>
                 <div>
-                    <label class="text-label text-on-surface-variant uppercase mb-1 block">E-posta (değiştirmek için şifre gerekir)</label>
+                    <label class="text-label text-on-surface-variant uppercase mb-1 block" data-i18n="email_change_note">E-posta (değiştirmek için şifre gerekir)</label>
                     <input type="email" id="profile-email" disabled class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-on-surface-variant border border-outline-variant opacity-60 cursor-not-allowed">
                 </div>
             </div>
             <div class="flex gap-3 pt-2">
-                <button onclick="app.closeProfileEdit()" class="flex-1 py-3 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant">İptal</button>
-                <button onclick="app.saveProfileEdit()" class="flex-1 py-3 bg-secondary text-on-secondary rounded-button font-title touch-feedback">Kaydet</button>
+                <button onclick="app.closeProfileEdit()" class="flex-1 py-3 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant" data-i18n="cancel">İptal</button>
+                <button onclick="app.saveProfileEdit()" class="flex-1 py-3 bg-secondary text-on-secondary rounded-button font-title touch-feedback" data-i18n="save">Kaydet</button>
             </div>
         </div>
     </div>
@@ -883,54 +878,54 @@
     <div id="filter-modal" class="modal-overlay" onclick="app.closeFilterModal(event)">
         <div class="modal-sheet p-6 space-y-5" onclick="event.stopPropagation()">
             <div class="w-12 h-1 bg-outline-variant rounded-full mx-auto mb-2"></div>
-            <h3 class="text-headline text-primary font-bold">Filtrele</h3>
+            <h3 class="text-headline text-primary font-bold" data-i18n="filter_title">Filtrele</h3>
 
             <div>
-                <p class="text-label text-on-surface-variant uppercase mb-2">Durum</p>
+                <p class="text-label text-on-surface-variant uppercase mb-2" data-i18n="status_filter">Durum</p>
                 <div class="flex gap-2 flex-wrap">
                     <label class="flex items-center gap-2 px-3 py-2 rounded-chip border border-outline-variant cursor-pointer hover:border-secondary transition-colors">
-                        <input type="checkbox" class="filter-status accent-secondary" value="active" checked> <span class="text-small text-primary">Aktif</span>
+                        <input type="checkbox" class="filter-status accent-secondary" value="active" checked> <span class="text-small text-primary" data-i18n="status_active">Aktif</span>
                     </label>
                     <label class="flex items-center gap-2 px-3 py-2 rounded-chip border border-outline-variant cursor-pointer hover:border-secondary transition-colors">
-                        <input type="checkbox" class="filter-status accent-secondary" value="cancelled"> <span class="text-small text-primary">İptal</span>
+                        <input type="checkbox" class="filter-status accent-secondary" value="cancelled"> <span class="text-small text-primary" data-i18n="status_cancelled_label">İptal</span>
                     </label>
                     <label class="flex items-center gap-2 px-3 py-2 rounded-chip border border-outline-variant cursor-pointer hover:border-secondary transition-colors">
-                        <input type="checkbox" class="filter-status accent-secondary" value="trial"> <span class="text-small text-primary">Deneme</span>
+                        <input type="checkbox" class="filter-status accent-secondary" value="trial"> <span class="text-small text-primary" data-i18n="trial">Deneme</span>
                     </label>
                 </div>
             </div>
 
             <div>
-                <p class="text-label text-on-surface-variant uppercase mb-2">Ödeme Sıklığı</p>
+                <p class="text-label text-on-surface-variant uppercase mb-2" data-i18n="payment_freq_label">Ödeme Sıklığı</p>
                 <div class="flex gap-2 flex-wrap">
                     <label class="flex items-center gap-2 px-3 py-2 rounded-chip border border-outline-variant cursor-pointer hover:border-secondary transition-colors">
-                        <input type="checkbox" class="filter-freq accent-secondary" value="monthly" checked> <span class="text-small text-primary">Aylık</span>
+                        <input type="checkbox" class="filter-freq accent-secondary" value="monthly" checked> <span class="text-small text-primary" data-i18n="monthly">Aylık</span>
                     </label>
                     <label class="flex items-center gap-2 px-3 py-2 rounded-chip border border-outline-variant cursor-pointer hover:border-secondary transition-colors">
-                        <input type="checkbox" class="filter-freq accent-secondary" value="annual" checked> <span class="text-small text-primary">Yıllık</span>
+                        <input type="checkbox" class="filter-freq accent-secondary" value="annual" checked> <span class="text-small text-primary" data-i18n="annual">Yıllık</span>
                     </label>
                     <label class="flex items-center gap-2 px-3 py-2 rounded-chip border border-outline-variant cursor-pointer hover:border-secondary transition-colors">
-                        <input type="checkbox" class="filter-freq accent-secondary" value="weekly"> <span class="text-small text-primary">Haftalık</span>
+                        <input type="checkbox" class="filter-freq accent-secondary" value="weekly"> <span class="text-small text-primary" data-i18n="weekly">Haftalık</span>
                     </label>
                     <label class="flex items-center gap-2 px-3 py-2 rounded-chip border border-outline-variant cursor-pointer hover:border-secondary transition-colors">
-                        <input type="checkbox" class="filter-freq accent-secondary" value="daily"> <span class="text-small text-primary">Günlük</span>
+                        <input type="checkbox" class="filter-freq accent-secondary" value="daily"> <span class="text-small text-primary" data-i18n="daily">Günlük</span>
                     </label>
                 </div>
             </div>
 
             <div>
-                <p class="text-label text-on-surface-variant uppercase mb-2">Sıralama</p>
+                <p class="text-label text-on-surface-variant uppercase mb-2" data-i18n="sort_by">Sıralama</p>
                 <select id="filter-sort" class="w-full px-4 py-3 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors appearance-none">
-                    <option value="renewal_date">Yenileme Tarihine Göre</option>
-                    <option value="amount_desc">En Yüksek Tutar</option>
-                    <option value="amount_asc">En Düşük Tutar</option>
-                    <option value="name_asc">İsme Göre (A-Z)</option>
+                    <option value="renewal_date" data-i18n="sort_renewal">Yenileme Tarihine Göre</option>
+                    <option value="amount_desc" data-i18n="sort_amount_desc">En Yüksek Tutar</option>
+                    <option value="amount_asc" data-i18n="sort_amount_asc">En Düşük Tutar</option>
+                    <option value="name_asc" data-i18n="sort_name_az">İsme Göre (A-Z)</option>
                 </select>
             </div>
 
             <div>
-                <p class="text-label text-on-surface-variant uppercase mb-2">Maksimum Tutar (₺)</p>
-                <input type="range" id="filter-max-amount" min="0" max="2000" step="50" value="2000" class="w-full accent-secondary" oninput="document.getElementById('filter-amount-val').textContent = this.value == 2000 ? 'Tümü' : '₺'+this.value">
+                <p class="text-label text-on-surface-variant uppercase mb-2" data-i18n="max_amount_label">Maksimum Tutar (₺)</p>
+                <input type="range" id="filter-max-amount" min="0" max="2000" step="50" value="2000" class="w-full accent-secondary" oninput="app.updateFilterAmountLabel(this)">
                 <div class="flex justify-between mt-1">
                     <span class="text-micro text-on-surface-variant">₺0</span>
                     <span class="text-micro text-secondary font-bold" id="filter-amount-val">Tümü</span>
@@ -939,8 +934,8 @@
             </div>
 
             <div class="flex gap-3 pt-2">
-                <button onclick="app.resetFilters()" class="flex-1 py-3 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant">Sıfırla</button>
-                <button onclick="app.applyFilters()" class="flex-1 py-3 bg-secondary text-on-secondary rounded-button font-title touch-feedback">Uygula</button>
+                <button onclick="app.resetFilters()" class="flex-1 py-3 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant" data-i18n="reset">Sıfırla</button>
+                <button onclick="app.applyFilters()" class="flex-1 py-3 bg-secondary text-on-secondary rounded-button font-title touch-feedback" data-i18n="apply">Uygula</button>
             </div>
         </div>
     </div>
@@ -970,23 +965,22 @@
                     <span class="material-symbols-outlined text-3xl" id="gmail-detect-icon" style="font-variation-settings:'FILL' 1;">subscriptions</span>
                 </div>
                 <div>
-                    <p class="text-micro text-on-surface-variant uppercase tracking-wider">Gmail ile Tespit Edildi</p>
+                    <p class="text-micro text-on-surface-variant uppercase tracking-wider" data-i18n="gmail_detected_label">Gmail ile Tespit Edildi</p>
                     <h3 class="text-headline font-bold text-primary" id="gmail-detect-name">Abonelik Adı</h3>
                 </div>
             </div>
             <div class="bg-surface rounded-card p-4 space-y-2">
                 <p class="text-body text-on-surface">
-                    <span class="font-semibold text-primary" id="gmail-detect-name2">Abonelik Adı</span>
-                    isimde bir abonelik tespit edildi.
+                    <span class="font-semibold text-primary" id="gmail-detect-name2">Abonelik Adı</span><span data-i18n="gmail_detected_suffix"> isimde bir abonelik tespit edildi.</span>
                 </p>
                 <p class="text-small text-on-surface-variant" id="gmail-detect-subject"></p>
             </div>
-            <p class="text-title text-center text-primary font-semibold">Kayıtlı aboneliklere eklensin mi?</p>
+            <p class="text-title text-center text-primary font-semibold" data-i18n="gmail_add_question">Kayıtlı aboneliklere eklensin mi?</p>
             <div class="flex gap-3">
-                <button onclick="app.gmailDetectNo()" class="flex-1 py-3.5 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant">
+                <button onclick="app.gmailDetectNo()" class="flex-1 py-3.5 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant" data-i18n="no_btn">
                     Hayır
                 </button>
-                <button onclick="app.gmailDetectYes()" class="flex-1 py-3.5 bg-secondary text-on-secondary rounded-button font-title touch-feedback shadow-lg">
+                <button onclick="app.gmailDetectYes()" class="flex-1 py-3.5 bg-secondary text-on-secondary rounded-button font-title touch-feedback shadow-lg" data-i18n="yes_add">
                     Evet, Ekle
                 </button>
             </div>
