@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Background -->
+  <rect width="512" height="512" rx="112" fill="#17243d"/>
+  <!-- Outer ring track -->
+  <circle cx="256" cy="256" r="155" fill="none" stroke="#2d3a54" stroke-width="36"/>
+  <!-- Active arc (accent) — ~270° sweep -->
+  <circle cx="256" cy="256" r="155" fill="none" stroke="#FF7B6C" stroke-width="36"
+          stroke-linecap="round"
+          stroke-dasharray="740 244"
+          stroke-dashoffset="122"
+          transform="rotate(-90 256 256)"/>
+  <!-- Clock hand — vertical (12 o'clock) -->
+  <rect x="244" y="150" width="24" height="106" rx="12" fill="#ffffff"/>
+  <!-- Clock hand — horizontal (3 o'clock) -->
+  <rect x="256" y="244" width="86" height="24" rx="12" fill="#ffffff"/>
+  <!-- Center pivot dot -->
+  <circle cx="256" cy="256" r="18" fill="#FF7B6C"/>
+</svg>
