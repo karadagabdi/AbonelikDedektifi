@@ -655,9 +655,6 @@ class Database:
                 trial_end = datetime.date.fromisoformat(trial_end_str)
             except (ValueError, TypeError):
                 pass
-        # Deneme süresi hâlâ devam ediyorsa geçmiş ödeme oluşturma
-        if trial_end and trial_end > today:
-            return
         current = start_date
         while current <= today:
             if not self._has_payment_in_period(sub_id, sub['frequency'], current):
