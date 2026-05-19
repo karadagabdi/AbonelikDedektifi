@@ -1044,7 +1044,10 @@ const app = {
 
     createSubscriptionCard(sub, index = 0) {
         const freqLabel = TRANSLATIONS[AppState.language][sub.frequency] || sub.frequency;
-        const amount = sub.currency === 'USD' && AppState.language === 'tr' ? sub.amount * 32 : sub.amount;
+        const today = new Date().toISOString().slice(0, 10);
+        const inTrial = sub.trial_end_date && sub.trial_end_date > today;
+        const displayAmount = inTrial ? (sub.trial_amount ?? 0) : sub.amount;
+        const amount = sub.currency === 'USD' && AppState.language === 'tr' ? displayAmount * 32 : displayAmount;
         const symbol = sub.currency === 'USD' ? '$' : '₺';
 
         const paidBadge = sub.paid_this_month
@@ -1052,6 +1055,14 @@ const app = {
                    <span class="material-symbols-outlined text-white" style="font-size:10px;font-variation-settings:'FILL' 1">check</span>
                </span>`
             : '';
+
+        const trialBadge = inTrial
+            ? `<span class="inline-block px-2 py-0.5 rounded-chip text-micro uppercase font-bold" style="background:rgba(234,179,8,0.12);color:#ca8a04">Deneme</span>`
+            : '';
+
+        const dateLabel = inTrial
+            ? `Deneme bitiş: ${this.isoToDisplay(sub.trial_end_date)}`
+            : `${TRANSLATIONS[AppState.language].renews_on} ${this.isoToDisplay(sub.renewal_date)}`;
 
         return `
             <div class="bg-surface-variant p-4 rounded-card flex items-center gap-4 touch-feedback animate-fade-in"
@@ -1065,15 +1076,11 @@ const app = {
                 </div>
                 <div class="flex-1 min-w-0">
                     <h4 class="text-title text-primary truncate">${sub.name}</h4>
-                    <p class="text-small text-on-surface-variant/60">
-                        ${TRANSLATIONS[AppState.language].renews_on} ${this.isoToDisplay(sub.renewal_date)}
-                    </p>
+                    <p class="text-small text-on-surface-variant/60">${dateLabel}</p>
                 </div>
                 <div class="text-right shrink-0">
                     <p class="text-title text-primary">${symbol}${amount.toFixed(2)}</p>
-                    <span class="inline-block px-2 py-0.5 rounded-chip bg-secondary/10 text-secondary text-micro uppercase">
-                        ${freqLabel}
-                    </span>
+                    ${trialBadge || `<span class="inline-block px-2 py-0.5 rounded-chip bg-secondary/10 text-secondary text-micro uppercase">${freqLabel}</span>`}
                 </div>
             </div>
         `;
@@ -1277,7 +1284,6 @@ const app = {
         document.getElementById('sub-id').value = sub.id;
         document.getElementById('sub-name').value = sub.name;
         document.getElementById('sub-amount').value = sub.amount;
-        document.getElementById('sub-currency').value = sub.currency;
         document.getElementById('sub-category').value = sub.category;
         document.getElementById('sub-renewal-date').value = this.isoToDisplay(sub.renewal_date);
         document.getElementById('sub-payment').value = sub.payment_method;
@@ -1299,8 +1305,51 @@ const app = {
         document.getElementById('sub-next-amount').value = sub.next_amount != null ? sub.next_amount : '';
         document.getElementById('sub-next-amount-date').value = sub.next_amount_effective_date ? this.isoToDisplay(sub.next_amount_effective_date) : '';
 
+        // Trial fields
+        const trialInput = document.getElementById('sub-trial');
+        if (sub.trial_end_date) {
+            if (trialInput) trialInput.value = '1';
+            document.getElementById('trial-fields')?.classList.remove('hidden');
+            const btn = document.getElementById('trial-toggle-btn');
+            const label = document.getElementById('trial-toggle-label');
+            const icon = document.getElementById('trial-toggle-icon');
+            if (btn) { btn.classList.add('border-secondary/40', 'bg-secondary/5'); btn.classList.remove('border-outline-variant'); }
+            if (label) label.textContent = 'Aktif';
+            if (icon) icon.style.color = 'var(--md-sys-color-secondary)';
+            document.getElementById('sub-trial-end-date').value = this.isoToDisplay(sub.trial_end_date);
+            document.getElementById('sub-trial-amount').value = sub.trial_amount ?? 0;
+        } else {
+            if (trialInput) trialInput.value = '0';
+        }
+
         document.getElementById('add-page-title').textContent = TRANSLATIONS[AppState.language].edit;
         this.goToPage('add');
+    },
+
+    // --- Trial Section ---
+    toggleTrialSection() {
+        const isActive = document.getElementById('sub-trial').value === '1';
+        const newVal = isActive ? '0' : '1';
+        document.getElementById('sub-trial').value = newVal;
+        const fields = document.getElementById('trial-fields');
+        const btn = document.getElementById('trial-toggle-btn');
+        const label = document.getElementById('trial-toggle-label');
+        const icon = document.getElementById('trial-toggle-icon');
+        if (newVal === '1') {
+            fields.classList.remove('hidden');
+            btn.classList.add('border-secondary/40', 'bg-secondary/5');
+            btn.classList.remove('border-outline-variant');
+            if (label) label.textContent = 'Aktif';
+            if (icon) { icon.style.color = 'var(--md-sys-color-secondary)'; }
+        } else {
+            fields.classList.add('hidden');
+            btn.classList.remove('border-secondary/40', 'bg-secondary/5');
+            btn.classList.add('border-outline-variant');
+            if (label) { label.textContent = 'Ekle'; label.style.color = ''; }
+            if (icon) { icon.style.color = ''; }
+            document.getElementById('sub-trial-end-date').value = '';
+            document.getElementById('sub-trial-amount').value = '0';
+        }
     },
 
     // --- Add/Edit ---
@@ -1318,10 +1367,27 @@ const app = {
         event.preventDefault();
 
         const id = document.getElementById('sub-id').value;
+        const isTrial = document.getElementById('sub-trial')?.value === '1';
+
+        if (isTrial) {
+            const trialEndVal = document.getElementById('sub-trial-end-date').value.trim();
+            if (!trialEndVal || trialEndVal.length < 10) {
+                this.showToast(AppState.language === 'tr'
+                    ? 'Lütfen deneme bitiş tarihini girin.'
+                    : 'Please enter the trial end date.');
+                return;
+            }
+            // Auto-fill renewal_date from trial end date if empty
+            const renewalEl = document.getElementById('sub-renewal-date');
+            if (!renewalEl.value.trim()) {
+                renewalEl.value = trialEndVal;
+            }
+        }
+
         const sub = {
             name: document.getElementById('sub-name').value,
             amount: parseFloat(document.getElementById('sub-amount').value),
-            currency: document.getElementById('sub-currency').value,
+            currency: 'TRY',
             category: document.getElementById('sub-category').value,
             frequency: document.getElementById('sub-frequency').value,
             renewal_date: this.displayToIso(document.getElementById('sub-renewal-date').value),
@@ -1329,6 +1395,8 @@ const app = {
             notes: document.getElementById('sub-notes').value,
             icon: this.getIconForCategory(document.getElementById('sub-category').value),
             color: this.getColorForCategory(document.getElementById('sub-category').value),
+            trial_end_date: isTrial ? (this.displayToIso(document.getElementById('sub-trial-end-date').value) || null) : null,
+            trial_amount: isTrial ? (parseFloat(document.getElementById('sub-trial-amount').value) || 0) : null,
         };
 
         if (id) {
@@ -1382,6 +1450,20 @@ const app = {
         const nextDateEl = document.getElementById('sub-next-amount-date');
         if (nextAmountEl) nextAmountEl.value = '';
         if (nextDateEl) nextDateEl.value = '';
+        // Reset trial fields
+        const trialInput = document.getElementById('sub-trial');
+        if (trialInput) trialInput.value = '0';
+        document.getElementById('trial-fields')?.classList.add('hidden');
+        const trialBtn = document.getElementById('trial-toggle-btn');
+        if (trialBtn) { trialBtn.classList.remove('border-secondary/40', 'bg-secondary/5'); trialBtn.classList.add('border-outline-variant'); }
+        const trialLabel = document.getElementById('trial-toggle-label');
+        if (trialLabel) { trialLabel.textContent = 'Ekle'; trialLabel.style.color = ''; }
+        const trialIcon = document.getElementById('trial-toggle-icon');
+        if (trialIcon) trialIcon.style.color = '';
+        const trialEndDate = document.getElementById('sub-trial-end-date');
+        if (trialEndDate) trialEndDate.value = '';
+        const trialAmountEl = document.getElementById('sub-trial-amount');
+        if (trialAmountEl) trialAmountEl.value = '0';
     },
 
     getIconForCategory(cat) {

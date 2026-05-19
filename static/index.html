@@ -455,19 +455,11 @@
                     <input type="text" id="sub-name" required class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary placeholder:text-on-surface-variant/50 border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                 </div>
 
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="space-y-2">
-                        <label class="text-label text-on-surface-variant uppercase" data-i18n="amount">Amount</label>
-                        <input type="number" id="sub-amount" step="0.01" required class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary placeholder:text-on-surface-variant/50 border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
-                    </div>
-                    <div class="space-y-2">
-                        <label class="text-label text-on-surface-variant uppercase" data-i18n="currency">Currency</label>
-                        <select id="sub-currency" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors appearance-none">
-                            <option value="TRY">TRY</option>
-                            <option value="USD">USD</option>
-                            <option value="EUR">EUR</option>
-                            <option value="GBP">GBP</option>
-                        </select>
+                <div class="space-y-2">
+                    <label class="text-label text-on-surface-variant uppercase" data-i18n="amount">Tutar</label>
+                    <div class="relative">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-body text-on-surface-variant/60 pointer-events-none">₺</span>
+                        <input type="number" id="sub-amount" step="0.01" min="0" required class="w-full pl-8 pr-4 py-3 bg-surface-variant rounded-button text-body text-primary placeholder:text-on-surface-variant/50 border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                     </div>
                 </div>
 
@@ -498,7 +490,7 @@
 
                 <div class="space-y-2">
                     <label class="text-label text-on-surface-variant uppercase" data-i18n="renewal_date">Renewal Date</label>
-                    <input type="text" id="sub-renewal-date" required placeholder="GG/AA/YYYY" maxlength="10" oninput="app.autoFormatDate(this)" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
+                    <input type="text" id="sub-renewal-date" placeholder="GG/AA/YYYY" maxlength="10" oninput="app.autoFormatDate(this)" class="w-full px-4 py-3 bg-surface-variant rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
                 </div>
 
                 <div class="space-y-2">
@@ -511,6 +503,45 @@
                         <option value="google">Google Pay</option>
                         <option value="crypto" data-i18n="crypto_label">Kripto</option>
                     </select>
+                </div>
+
+                <!-- Deneme Süresi Toggle -->
+                <div class="space-y-2">
+                    <button type="button" id="trial-toggle-btn" onclick="app.toggleTrialSection()"
+                            class="w-full flex items-center justify-between px-4 py-3 bg-surface-variant rounded-button border border-outline-variant transition-colors">
+                        <div class="flex items-center gap-2">
+                            <span class="material-symbols-outlined text-on-surface-variant" id="trial-toggle-icon" style="font-size:18px">science</span>
+                            <span class="text-body text-primary">Deneme Süresi</span>
+                        </div>
+                        <span id="trial-toggle-label" class="text-small text-on-surface-variant px-2 py-0.5 rounded-chip bg-outline-variant/30">Ekle</span>
+                    </button>
+                    <input type="hidden" id="sub-trial" value="0">
+                </div>
+
+                <div id="trial-fields" class="hidden space-y-3">
+                    <div class="bg-secondary/5 rounded-card p-4 border border-secondary/20">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-secondary" style="font-size:17px">science</span>
+                                <span class="text-label text-secondary uppercase font-bold">Deneme Süresi</span>
+                            </div>
+                            <button type="button" onclick="app.toggleTrialSection()" class="text-micro text-error/70 hover:text-error transition-colors">Kaldır</button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="space-y-1.5">
+                                <label class="text-label text-on-surface-variant uppercase">Bitiş Tarihi</label>
+                                <input type="text" id="sub-trial-end-date" placeholder="GG/AA/YYYY" maxlength="10"
+                                       oninput="app.autoFormatDate(this)"
+                                       class="w-full px-3 py-2.5 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="text-label text-on-surface-variant uppercase">Deneme Ücreti</label>
+                                <input type="number" id="sub-trial-amount" step="0.01" min="0" value="0" placeholder="0.00"
+                                       class="w-full px-3 py-2.5 bg-surface rounded-button text-body text-primary border border-outline-variant focus:border-secondary focus:outline-none transition-colors">
+                            </div>
+                        </div>
+                        <p class="text-micro text-on-surface-variant/60 mt-2.5">Bitiş tarihine kadar aylık harcamanıza deneme ücreti yansır. Gelecek bir tarihteyse yaklaşanlarda görünür.</p>
+                    </div>
                 </div>
 
                 <div class="space-y-2">

@@ -380,6 +380,13 @@ def create_subscription():
     data.pop('user_id', None)
     if not data.get('name') or data.get('amount') is None:
         return jsonify({'error': 'name ve amount zorunlu'}), 400
+    # If trial_end_date is provided as renewal_date fallback
+    if not data.get('renewal_date') and data.get('trial_end_date'):
+        data['renewal_date'] = data['trial_end_date']
+    # Normalize empty strings to None for date fields
+    for date_field in ('renewal_date', 'trial_end_date'):
+        if data.get(date_field) == '':
+            data[date_field] = None
     next_date = data.get('next_amount_effective_date')
     if next_date:
         try:
@@ -390,6 +397,8 @@ def create_subscription():
             return jsonify({'error': 'Planlanmış zam tarihi geçmiş olamaz.'}), 400
 
     sub = db.create_subscription(g.current_user['id'], **data)
+    db.backfill_payment_history(g.current_user['id'], sub['id'])
+    sub = db.get_subscription_by_id(sub['id'])
     db.create_notification(g.current_user['id'], 'subscription_added',
                            'New Subscription', f"{sub['name']} has been added.", sub['id'])
     return jsonify({'subscription': sub}), 201

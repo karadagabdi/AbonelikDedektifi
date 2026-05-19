@@ -91,6 +91,7 @@ class Database:
             ('next_amount_effective_date', 'DATE DEFAULT NULL'),
             ('deleted_at', 'DATE DEFAULT NULL'),
             ('cancel_reminder', 'INTEGER DEFAULT 0'),
+            ('trial_amount', 'REAL DEFAULT NULL'),
         ]:
             if col not in existing_sub_cols:
                 cursor.execute(f'ALTER TABLE subscriptions ADD COLUMN {col} {definition}')
@@ -255,7 +256,7 @@ class Database:
     def create_subscription(self, user_id, **kwargs):
         allowed = {'name', 'description', 'amount', 'currency', 'frequency',
                    'category', 'status', 'payment_method', 'renewal_date',
-                   'trial_end_date', 'icon', 'color', 'notes'}
+                   'trial_end_date', 'trial_amount', 'icon', 'color', 'notes'}
         data = {k: v for k, v in kwargs.items() if k in allowed}
         data['user_id'] = user_id
 
@@ -387,24 +388,28 @@ class Database:
         return result[0] or 0
 
     def get_upcoming_unpaid_this_month_count(self, user_id: int) -> int:
-        """Count active, non-deleted subs whose renewal_date is this month and unpaid."""
+        """Count active, non-deleted subs whose renewal_date (or trial_end_date) is this month and unpaid."""
         today = datetime.date.today()
         current_month = today.strftime('%Y-%m')
         _, last_day = calendar.monthrange(today.year, today.month)
         month_end = today.replace(day=last_day).isoformat()
+        today_iso = today.isoformat()
         conn = self._connect()
         cursor = conn.cursor()
         cursor.execute('''
             SELECT COUNT(s.id)
             FROM subscriptions s
             WHERE s.user_id = ? AND s.status = 'active' AND s.deleted_at IS NULL
-              AND s.renewal_date > ? AND s.renewal_date <= ?
+              AND (
+                ((s.trial_end_date IS NULL OR s.trial_end_date <= ?) AND s.renewal_date > ? AND s.renewal_date <= ?)
+                OR (s.trial_end_date IS NOT NULL AND s.trial_end_date > ? AND s.trial_end_date <= ?)
+              )
               AND NOT EXISTS (
                   SELECT 1 FROM payment_history ph
                   WHERE ph.subscription_id = s.id
                     AND strftime('%Y-%m', ph.paid_at) = ?
               )
-        ''', (user_id, today.isoformat(), month_end, current_month))
+        ''', (user_id, today_iso, today_iso, month_end, today_iso, month_end, current_month))
         result = cursor.fetchone()
         conn.close()
         return result[0] or 0
@@ -412,7 +417,7 @@ class Database:
     def update_subscription(self, sub_id, **kwargs):
         allowed = {'name', 'description', 'amount', 'currency', 'frequency',
                    'category', 'status', 'payment_method', 'renewal_date',
-                   'trial_end_date', 'icon', 'color', 'notes',
+                   'trial_end_date', 'trial_amount', 'icon', 'color', 'notes',
                    'next_amount', 'next_amount_effective_date', 'cancel_reminder'}
         updates = {k: v for k, v in kwargs.items() if k in allowed}
         if not updates:
@@ -460,13 +465,22 @@ class Database:
         conn = self._connect()
         cursor = conn.cursor()
         cursor.execute(f'''
-            SELECT * FROM subscriptions
+            SELECT *,
+                CASE WHEN trial_end_date IS NOT NULL AND trial_end_date > date('now') THEN 1 ELSE 0 END AS is_trial_ending
+            FROM subscriptions
             WHERE user_id = ?
               AND status = 'active'
               AND deleted_at IS NULL
-              AND renewal_date >= date('now')
-              AND renewal_date <= date('now', '+{int(days)} days')
-            ORDER BY renewal_date ASC
+              AND (
+                ((trial_end_date IS NULL OR trial_end_date <= date('now'))
+                 AND renewal_date >= date('now')
+                 AND renewal_date <= date('now', '+{int(days)} days'))
+                OR (trial_end_date IS NOT NULL AND trial_end_date > date('now')
+                    AND trial_end_date <= date('now', '+{int(days)} days'))
+              )
+            ORDER BY
+                CASE WHEN trial_end_date IS NOT NULL AND trial_end_date > date('now')
+                     THEN trial_end_date ELSE renewal_date END ASC
         ''', (user_id,))
         result = [dict(row) for row in cursor.fetchall()]
         conn.close()
@@ -477,17 +491,29 @@ class Database:
         return self.get_current_month_paid(user_id)
 
     def get_theoretical_monthly(self, user_id: int) -> float:
-        """Returns sum of all active subscriptions normalized to monthly (for reference)."""
+        """Returns sum of all active subscriptions normalized to monthly.
+        Uses trial_amount during active trial period."""
         conn = self._connect()
         cursor = conn.cursor()
         cursor.execute('''
             SELECT SUM(
-                CASE frequency
-                    WHEN 'monthly' THEN amount
-                    WHEN 'annual'  THEN amount / 12
-                    WHEN 'weekly'  THEN amount * 4.33
-                    WHEN 'daily'   THEN amount * 30
-                    ELSE amount
+                CASE
+                    WHEN trial_end_date IS NOT NULL AND trial_end_date > date('now') THEN
+                        CASE frequency
+                            WHEN 'monthly' THEN COALESCE(trial_amount, 0)
+                            WHEN 'annual'  THEN COALESCE(trial_amount, 0) / 12
+                            WHEN 'weekly'  THEN COALESCE(trial_amount, 0) * 4.33
+                            WHEN 'daily'   THEN COALESCE(trial_amount, 0) * 30
+                            ELSE COALESCE(trial_amount, 0)
+                        END
+                    ELSE
+                        CASE frequency
+                            WHEN 'monthly' THEN amount
+                            WHEN 'annual'  THEN amount / 12
+                            WHEN 'weekly'  THEN amount * 4.33
+                            WHEN 'daily'   THEN amount * 30
+                            ELSE amount
+                        END
                 END
             ) as total
             FROM subscriptions
@@ -607,6 +633,50 @@ class Database:
         conn.commit()
         conn.close()
 
+    def backfill_payment_history(self, user_id: int, sub_id: int) -> None:
+        """Yenilenme tarihinden bugüne kadar tüm dönemler için ödeme geçmişi oluşturur
+        ve yenilenme tarihini bir sonraki geleceğe taşır."""
+        sub = self.get_subscription_by_id(sub_id)
+        if not sub or not sub.get('renewal_date'):
+            return
+        try:
+            start_date = datetime.date.fromisoformat(sub['renewal_date'])
+        except (ValueError, TypeError):
+            return
+        today = datetime.date.today()
+        if start_date > today:
+            return
+        # Deneme bitiş tarihi ve ücretini belirle
+        trial_end = None
+        trial_amount = sub.get('trial_amount')
+        trial_end_str = sub.get('trial_end_date')
+        if trial_end_str:
+            try:
+                trial_end = datetime.date.fromisoformat(trial_end_str)
+            except (ValueError, TypeError):
+                pass
+        # Deneme süresi hâlâ devam ediyorsa geçmiş ödeme oluşturma
+        if trial_end and trial_end > today:
+            return
+        current = start_date
+        while current <= today:
+            if not self._has_payment_in_period(sub_id, sub['frequency'], current):
+                # Deneme dönemindeyse trial_amount, sonrasında normal amount kullan
+                if trial_end and trial_amount is not None and current < trial_end:
+                    payment_amount = float(trial_amount)
+                else:
+                    payment_amount = float(sub['amount'])
+                self._record_payment(user_id, sub_id, payment_amount, sub.get('currency', 'TRY'), current)
+            current = self._advance_renewal_date(current, sub['frequency'])
+        # Yenilenme tarihini bir sonraki geleceğe taşı
+        conn = self._connect()
+        conn.cursor().execute(
+            'UPDATE subscriptions SET renewal_date = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            (current.isoformat(), sub_id)
+        )
+        conn.commit()
+        conn.close()
+
     def process_due_renewals(self, user_id: int) -> list:
         """Advance overdue renewal dates and record payments for current-month renewals.
 
@@ -620,8 +690,10 @@ class Database:
         cursor = conn.cursor()
         cursor.execute('''
             SELECT * FROM subscriptions
-            WHERE user_id = ? AND status = 'active' AND deleted_at IS NULL AND renewal_date <= ?
-        ''', (user_id, today.isoformat()))
+            WHERE user_id = ? AND status = 'active' AND deleted_at IS NULL
+              AND renewal_date <= ?
+              AND (trial_end_date IS NULL OR trial_end_date <= ?)
+        ''', (user_id, today.isoformat(), today.isoformat()))
         due_subs = [dict(row) for row in cursor.fetchall()]
         conn.close()
 
