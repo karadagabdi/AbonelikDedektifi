@@ -558,8 +558,8 @@ const app = {
             name: document.getElementById('reg-name').value,
             email: document.getElementById('reg-email').value,
             password: document.getElementById('reg-password').value,
-            language: document.getElementById('reg-language').value,
-            theme: document.getElementById('reg-theme').value
+            language: AppState.language || 'tr',
+            theme: AppState.theme || 'dark'
         };
 
         try {
