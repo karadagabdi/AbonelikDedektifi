@@ -841,6 +841,21 @@
         </div>
     </div>
 
+    <!-- ==================== GMAIL DISCONNECT CONFIRMATION MODAL ==================== -->
+    <div id="gmail-disconnect-modal" class="modal-overlay" onclick="app.closeGmailDisconnectModal(event)">
+        <div class="modal-sheet p-6" onclick="event.stopPropagation()">
+            <div class="w-12 h-1 bg-outline-variant rounded-full mx-auto mb-6"></div>
+            <h3 class="text-headline text-primary text-center mb-2" data-i18n="gmail_disconnect_confirm_title">Gmail Bağlantısını Kes</h3>
+            <p class="text-body text-on-surface-variant text-center mb-6" data-i18n="gmail_disconnect_confirm_desc">Gmail bağlantısı kesilecektir.</p>
+            <div class="flex gap-3">
+                <button onclick="app.closeGmailDisconnectModal()" class="flex-1 py-3 bg-surface-variant text-primary rounded-button font-title touch-feedback border border-outline-variant">
+                    <span data-i18n="cancel">İptal</span>
+                </button>
+                <button onclick="app.confirmGmailDisconnect()" class="flex-1 py-3 bg-error text-on-error rounded-button font-title touch-feedback">Evet</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== PAYMENT EDIT MODAL ==================== -->
     <div id="payment-edit-modal" class="modal-overlay" onclick="app.closePaymentModal(event)">
         <div class="modal-sheet p-6 space-y-4" onclick="event.stopPropagation()">

@@ -466,7 +466,21 @@ def get_subscription_payments(sub_id):
     if not sub or sub['user_id'] != g.current_user['id']:
         return jsonify({'error': 'Not found'}), 404
     payments = db.get_subscription_payments(sub_id, g.current_user['id'], sub.get('frequency'))
-    price_change_count = max(0, len(db.get_price_history(sub_id)) - 1)
+    # Count price increases based on payment history so edits are reflected.
+    ordered = sorted(
+        [p for p in payments if p.get('paid_at')],
+        key=lambda p: p['paid_at']
+    )
+    price_change_count = 0
+    last_amount = None
+    for row in ordered:
+        try:
+            amount = float(row.get('amount'))
+        except (TypeError, ValueError):
+            continue
+        if last_amount is not None and amount > last_amount:
+            price_change_count += 1
+        last_amount = amount
     return jsonify({'payments': payments, 'price_change_count': price_change_count})
 
 @app.route('/api/subscriptions/<int:sub_id>', methods=['PUT'])
@@ -475,6 +489,7 @@ def update_subscription(sub_id):
     sub = db.get_subscription_by_id(sub_id)
     if not sub or sub['user_id'] != g.current_user['id'] or sub.get('deleted_at'):
         return jsonify({'error': 'Not found'}), 404
+    old_sub = sub
     payload = request.get_json(force=True, silent=True) or {}
     next_date = payload.get('next_amount_effective_date')
     if next_date:
@@ -485,6 +500,24 @@ def update_subscription(sub_id):
         if effective_date < datetime.date.today():
             return jsonify({'error': 'Planlanmış zam tarihi geçmiş olamaz.'}), 400
     updated = db.update_subscription(sub_id, **payload)
+    if updated:
+        old_amount = old_sub.get('amount')
+        new_amount = None
+        if 'amount' in payload and updated.get('amount') != old_amount:
+            new_amount = updated.get('amount')
+        elif updated.get('next_amount') and updated.get('next_amount') != old_sub.get('next_amount'):
+            new_amount = updated.get('next_amount')
+
+        if old_amount is not None and new_amount is not None:
+            symbol = '$' if updated.get('currency') == 'USD' else '₺'
+            db.create_notification(
+                g.current_user['id'],
+                'price_change',
+                f"{updated['name']} Fiyat Güncellemesi",
+                f"Fiyat güncellendi: {symbol}{float(old_amount):.2f} → {symbol}{float(new_amount):.2f}",
+                sub_id,
+            )
+
     return jsonify({'subscription': updated})
 
 @app.route('/api/subscriptions/<int:sub_id>', methods=['DELETE'])
@@ -494,6 +527,12 @@ def delete_subscription(sub_id):
     if not sub or sub['user_id'] != g.current_user['id'] or sub.get('deleted_at'):
         return jsonify({'error': 'Not found'}), 404
     db.delete_subscription(sub_id)
+    db.create_notification(
+        g.current_user['id'], 'subscription_deleted',
+        f"{sub['name']} Silindi",
+        f"{sub['name']} aboneliği silindi.",
+        sub_id
+    )
     return jsonify({'success': True})
 
 @app.route('/api/subscriptions/<int:sub_id>/cancel-reminder', methods=['POST'])
@@ -510,6 +549,13 @@ def set_cancel_reminder(sub_id):
             uid, 'cancel_reminder',
             f"{sub['name']} İptal Hatırlatıcısı",
             f"{sub['name']} için iptal hatırlatıcısı ayarlandı. Yenileme tarihi: {sub['renewal_date']}",
+            sub_id
+        )
+    else:
+        db.create_notification(
+            uid, 'cancel_reminder',
+            f"{sub['name']} Hatırlatıcısı Kaldırıldı",
+            f"{sub['name']} için iptal hatırlatıcısı geri alındı.",
             sub_id
         )
     return jsonify({'success': True, 'active': active})

@@ -634,6 +634,7 @@ class Database:
                 continue
 
             new_renewal_date = renewal_date
+            scheduled_notified = False
             # Walk through every missed cycle until the renewal date is in the future
             while new_renewal_date <= today:
                 renewal_month = new_renewal_date.strftime('%Y-%m')
@@ -648,6 +649,16 @@ class Database:
                                 if new_renewal_date >= next_effective:
                                     self._apply_scheduled_price(
                                         sub['id'], sub['amount'], next_amount)
+                                    if not scheduled_notified:
+                                        symbol = '$' if sub.get('currency') == 'USD' else '₺'
+                                        self.create_notification(
+                                            user_id,
+                                            'price_change',
+                                            f"{sub['name']} Fiyat Güncellemesi",
+                                            f"Fiyat güncellendi: {symbol}{float(sub['amount']):.2f} → {symbol}{float(next_amount):.2f}",
+                                            sub['id'],
+                                        )
+                                        scheduled_notified = True
                                     payment_amount = next_amount
                             except (ValueError, TypeError):
                                 pass
@@ -784,6 +795,21 @@ class Database:
     # -------------------------------------------------------------------------
 
     def create_notification(self, user_id, type_, title, message, subscription_id=None):
+        # Prevent duplicate payment notifications within the same calendar month
+        if type_ == 'payment_processed' and subscription_id is not None:
+            conn = self._connect()
+            cursor = conn.cursor()
+            cursor.execute(
+                '''SELECT 1 FROM notifications
+                   WHERE user_id = ? AND type = 'payment_processed' AND subscription_id = ?
+                     AND strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now')
+                   LIMIT 1''',
+                (user_id, subscription_id)
+            )
+            if cursor.fetchone():
+                conn.close()
+                return
+            conn.close()
         conn = self._connect()
         cursor = conn.cursor()
         cursor.execute(

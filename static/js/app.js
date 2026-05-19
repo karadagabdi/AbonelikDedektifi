@@ -146,7 +146,9 @@ const TRANSLATIONS = {
         no_new_subs: "Yeni abonelik tespit edilmedi",
         scan_failed: "Tarama başarısız",
         update_filter_label: "Tümü",
-        first_month: "İlk ay"
+        first_month: "İlk ay",
+        gmail_disconnect_confirm_title: "Gmail Bağlantısını Kes",
+        gmail_disconnect_confirm_desc: "Gmail bağlantısı kesilecektir."
     },
     en: {
         app_name: "Subscription Detector", welcome: "Welcome", monthly_spending: "Monthly Spending",
@@ -260,7 +262,9 @@ const TRANSLATIONS = {
         no_new_subs: "No new subscriptions detected",
         scan_failed: "Scan failed",
         update_filter_label: "All",
-        first_month: "First month"
+        first_month: "First month",
+        gmail_disconnect_confirm_title: "Disconnect Gmail",
+        gmail_disconnect_confirm_desc: "Gmail connection will be disconnected."
     }
 };
 
@@ -649,10 +653,7 @@ const app = {
         this.goToPage('login', true);
     },
 
-    skipOnboarding() {
-        localStorage.setItem('onboarding_complete', 'true');
-        this.goToPage('login', true);
-    },
+    skipOnboarding() { this.completeOnboarding(); },
 
     onbNext() {
         const total = 3;
@@ -759,7 +760,7 @@ const app = {
         if (themeSelect) themeSelect.value = AppState.theme;
         const regTheme = document.getElementById('reg-theme');
         if (regTheme) regTheme.value = AppState.theme;
-        this._updateQuickIcons && this._updateQuickIcons();
+        this._updateQuickIcons();
     },
 
     async changeTheme(theme) {
@@ -1531,9 +1532,8 @@ const app = {
     },
 
     createNotificationCard(notif, index = 0, isHistory = false) {
-        const icons = { renewal: 'notifications', price_change: 'trending_up', trial_ending: 'schedule', payment_success: 'check_circle', payment_failed: 'error', subscription_added: 'add_circle', payment_processed: 'check_circle', cancel_reminder: 'cancel' };
-        const colors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary', payment_processed: 'success', cancel_reminder: 'error' };
-        const bgColors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary', payment_processed: 'success', cancel_reminder: 'error' };
+        const icons = { renewal: 'notifications', price_change: 'trending_up', trial_ending: 'schedule', payment_success: 'check_circle', payment_failed: 'error', subscription_added: 'add_circle', payment_processed: 'check_circle', cancel_reminder: 'cancel', subscription_deleted: 'delete' };
+        const colors = { renewal: 'secondary', price_change: 'secondary', trial_ending: 'error', payment_success: 'success', payment_failed: 'error', subscription_added: 'primary', payment_processed: 'success', cancel_reminder: 'error', subscription_deleted: 'error' };
 
         const icon = icons[notif.type] || 'notifications';
         const color = colors[notif.type] || 'primary';
@@ -2302,7 +2302,20 @@ const app = {
         AppState.gmailCurrentDetection = null;
     },
 
-    async gmailDisconnect() {
+    gmailDisconnect() {
+        document.getElementById('gmail-disconnect-modal').classList.add('active');
+        document.body.style.overflow = 'hidden';
+    },
+
+    closeGmailDisconnectModal(event) {
+        if (event && event.target !== event.currentTarget) return;
+        document.getElementById('gmail-disconnect-modal').classList.remove('active');
+        document.body.style.overflow = '';
+    },
+
+    async confirmGmailDisconnect() {
+        document.getElementById('gmail-disconnect-modal').classList.remove('active');
+        document.body.style.overflow = '';
         try {
             await API.post('/gmail/disconnect', {});
             this.showToast(TRANSLATIONS[AppState.language].gmail_disconnected);
